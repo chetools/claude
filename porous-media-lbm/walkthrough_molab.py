@@ -606,7 +606,9 @@ def _(mo):
     $$\sum_i w_i = 1,\qquad \sum_i w_i c_{i\alpha} c_{i\beta} = c_s^2\,\delta_{\alpha\beta},\qquad
     \sum_i w_i c_{i\alpha}c_{i\beta}c_{i\gamma}c_{i\delta} = c_s^4(\delta_{\alpha\beta}\delta_{\gamma\delta}+\delta_{\alpha\gamma}\delta_{\beta\delta}+\delta_{\alpha\delta}\delta_{\beta\gamma}).$$
 
-    Odd moments vanish by symmetry. `OPP[i]` is the index of $-\mathbf c_i$, used for bounce-back.
+    Odd moments vanish by symmetry. Here $\delta_{\alpha\beta}$ is the Kronecker delta (1 when $\alpha = \beta$,
+    0 otherwise) and the Greek indices $\alpha, \beta, \ldots$ label the two space directions, $x$ and $y$.
+    `OPP[i]` is the index of $-\mathbf c_i$, used for bounce-back.
     """)
     return
 
@@ -635,6 +637,9 @@ def _(mo):
 
     $$f_i^{\mathrm{eq}} = w_i\,\rho\left(1 + \frac{\mathbf c_i\!\cdot\!\mathbf u}{c_s^2} + \frac{(\mathbf c_i\!\cdot\!\mathbf u)^2}{2c_s^4}
     - \frac{\mathbf u\!\cdot\!\mathbf u}{2c_s^2}\right).$$
+
+    At $c_s^2 = 1/3$ the coefficients $1/c_s^2$, $1/(2c_s^4)$ and $1/(2c_s^2)$ are $3$, $9/2$ and $3/2$: this is the same
+    equilibrium as Theory §3, written with $c_s$ kept symbolic.
 
     Its zeroth and first moments return the density and momentum it was built from. Its second moment is the
     inviscid momentum flux $p\,\delta_{\alpha\beta} + \rho u_\alpha u_\beta$ with pressure $p = \rho c_s^2$. The
@@ -671,7 +676,8 @@ def _(mo):
     slightly from the target. The random numbers come from the same 32-bit generator as the page, so a given seed
     and domain size give the same bed in numpy, in the browser and in the notebook, at any resolution.
 
-    The **specific surface** $a_s$ (solid perimeter / solid area) enters the Kozeny–Carman model.
+    The **specific surface** $a_s$ (solid perimeter / solid area — the 2D form of the particle surface per particle
+    volume of Theory §2) enters the Kozeny–Carman model.
     It is $4/d$ for equal disks, compared with $6/d$ for spheres.
     """)
     return
@@ -751,7 +757,10 @@ def _(mo):
     The flow is driven by a uniform **body force** $g$ per unit volume. It plays the role of the pressure
     gradient $-\mathrm dp/\mathrm dx$, so the domain can be periodic in $x$. Guo's scheme adds it through the
     source $S_i = w_i[3(\mathbf c_i-\mathbf u) + 9(\mathbf c_i\cdot\mathbf u)\mathbf c_i]\cdot\mathbf F$ and through
-    the velocity $\mathbf u = (\sum_i f_i\mathbf c_i + \mathbf F/2)/\rho$.
+    the velocity $\mathbf u = (\sum_i f_i\mathbf c_i + \mathbf F/2)/\rho$. The source splits like the populations,
+    $S_i^\pm = (S_i \pm S_{\bar\imath})/2$, which Guo's form evaluates in closed form:
+    $S_i^+ = w_i[9(\mathbf c_i\cdot\mathbf u)(\mathbf c_i\cdot\mathbf F) - 3\,\mathbf u\cdot\mathbf F]$ and
+    $S_i^- = 3\,w_i\,\mathbf c_i\cdot\mathbf F$.
 
     Check: a collision conserves mass exactly and changes the momentum by exactly $\mathbf F$ per step.
     """)
@@ -826,7 +835,8 @@ def _(mo):
 
     $$U_s = \frac{k}{\mu}\,g\quad\Longrightarrow\quad k = \frac{\nu\,U_s}{g},$$
 
-    where $U_s$ is the **superficial** velocity: the mean of $u_x$ over the whole domain, solid included. When $k$
+    where $U_s$ is the **superficial** velocity: the mean of $u_x$ over the whole domain, solid included. The two forms
+    agree because the lattice density is 1 (step 1), so $\nu = \mu/\rho$ with $\rho = 1$. When $k$
     stops changing, the flow is steady.
 
     The velocity map shows **channeling**: most of the flow goes through a few connected wide pores, while the
@@ -948,7 +958,7 @@ def _(mo):
     mo.md(r"""
     ## Step 11: RTD analysis: moments, dispersion and tanks in series
 
-    Normalising a detector signal gives the RTD, $E(t) = c(t)/\int c\,\mathrm dt$. Its mean $\bar t$ and variance
+    Normalising a detector signal gives the RTD, $E(t) = \bar c(t)/\int \bar c\,\mathrm dt$. Its mean $\bar t$ and variance
     $\sigma^2$ are what models are fitted to.
 
     - **Long tails** come from fluid trapped behind particles. The variance is very sensitive to them, so the
@@ -957,8 +967,9 @@ def _(mo):
 
     Between two planes inside the bed, the **axial dispersion model** gives
 
-    $$\frac{\Delta\sigma^2}{\Delta\bar t^{\,2}} = \frac{2}{Pe},\qquad Pe = \frac{u\,\Delta x}{D_L},$$
+    $$\frac{\Delta\sigma^2}{\Delta\bar t^{\,2}} = \frac{2}{Pe},\qquad Pe = \frac{u\,\Delta\ell}{D_L},$$
 
+    where $\Delta\ell$ is the separation of the two detector planes (not the lattice spacing $\Delta x$ of step 1),
     independent of what happens at the inlet and outlet. The **tanks-in-series** model with
     $N = \Delta\bar t^{\,2}/\Delta\sigma^2$ has the same variance. The plot compares the measured
     $E(\theta)$ at the second detector with both models, in dimensionless time $\theta = t/\bar t$.
@@ -998,12 +1009,16 @@ def _(mo):
     Dimensionless results carry over to a real bed by matching the groups. Take particles of diameter $d_p$ and a
     liquid of kinematic viscosity $\nu$ (water: $10^{-6}$ m²/s):
     - **Permeability.** $k = (k/d^2)\,d_p^2$.
-    - **Pressure gradient.** The pressure gradient for a superficial velocity $U$ is $\mu U/k$ while flow is creeping.
+    - **Pressure gradient.** The pressure gradient for a superficial velocity $U_s$ is $\mu U_s/k$ while flow is creeping.
     - **Time.** One lattice step corresponds to $\Delta t = \nu_{\text{lattice}}\,\Delta x^2/\nu$.
       The "viscous" matching is exact for creeping flow, where only $Re$ and $Pe$ matter, not the absolute speed.
 
     At higher Reynolds numbers inertia adds Ergun's quadratic (Burke–Plummer) term, $1.75\,\rho U^2(1-\varepsilon)/(\varepsilon^3 d)$
     for spheres. The App tab's *Permeability* view sweeps $Re$ on the GPU to show that departure from Darcy's law.
+
+    The calculation is now complete in Python. The panels that follow leave the calculation itself: the *WebGPU* panel
+    shows the same algorithm as GPU kernels, *GPU vs Python* checks the two implementations against each other, and
+    *Performance* measures their speed.
     """)
     return
 
