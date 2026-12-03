@@ -13,7 +13,7 @@ const money = (x) => (Number.isFinite(x) ? (Math.abs(x) >= 1e6 ? (x / 1e6).toFix
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 function b64bytes(b64) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function showErr(msg) { const e = $('err'); e.hidden = !msg; e.textContent = msg || ''; }
-function setBar(id, f) { $(id).style.width = (100 * Math.max(0, Math.min(1, f))) + '%'; }
+function setBar(id, f) { const el = $(id), v = Math.max(0, Math.min(1, f)); if (el.tagName === 'PROGRESS') { el.value = v; } else { el.style.width = (100 * v) + '%'; } }
 function baseLayout(title, extra) {
   return Object.assign({title: {text: title, font: {size: 15}}, height: 380, margin: {l: 62, r: 24, t: 56, b: 50},
     legend: {orientation: 'h', x: 0, y: -0.22}, font: {family: FONT}}, extra || {});

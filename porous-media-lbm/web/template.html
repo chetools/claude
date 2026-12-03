@@ -29,8 +29,28 @@
 .btn.primary{background:var(--st-red);border-color:var(--st-red);color:#fff}
 .btn.primary:hover{background:#e03c3c;color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.progress{height:6px;background:#e6e8ec;border-radius:3px;overflow:hidden;margin:.5rem 0;max-width:520px}
-.progress>div{height:100%;width:0;background:var(--st-red);transition:width .15s}
+.progress{display:block;height:6px;background:#e6e8ec;border-radius:3px;overflow:hidden;margin:.5rem 0;max-width:520px;
+  -webkit-appearance:none;appearance:none;border:none;width:100%}
+.progress::-webkit-progress-bar{background:#e6e8ec}
+.progress::-webkit-progress-value{background:var(--st-red)}
+.progress::-moz-progress-bar{background:var(--st-red)}
+nav.tabs{position:sticky;top:0;background:#fff;z-index:60}
+.panel-layout{display:block}
+.panel-toc{font-size:.9rem;margin:0 0 1rem}
+.panel-toc .toc-h{font-weight:600;margin:0 0 .3rem}
+.panel-toc ul{list-style:none;margin:0;padding:0}
+.panel-toc li{margin:.22rem 0}
+.panel-toc li.l3{margin-left:1rem;font-size:.86rem}
+.panel-toc a{color:var(--muted);text-decoration:none}
+.panel-toc a:hover{color:var(--st-red)}
+@media (min-width: 1100px){
+  .panel-layout{display:grid;grid-template-columns:215px minmax(0,1fr);gap:1.6rem;align-items:start}
+  .panel-toc{position:sticky;top:3.4rem;max-height:calc(100vh - 4.5rem);overflow-y:auto;margin:0}
+}
+section[id],.wt-step{scroll-margin-top:3.6rem}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:.25rem 0}
+.theory{min-width:0}
+.panel-layout>*{min-width:0}
 .status{font-size:.88rem;color:var(--muted)}
 .pill{display:inline-block;font-size:.78rem;padding:.12rem .55rem;border-radius:1rem;
   background:#eef0f4;color:var(--muted);vertical-align:middle;margin-left:.4rem}
@@ -138,10 +158,23 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
   <div id="fatal" class="err" hidden></div>
   <div id="app">
     <h1>Packed bed on the GPU: flow, permeability &amp; RTD</h1>
-    <p class="intro">Fluid flows through a bed of particles, solved at the pore scale with the lattice-Boltzmann method. Each cell
-    of the grid is updated in parallel by your graphics card (WebGPU), so the flow is computed live: millions of cell
-    updates per frame. From the simulated flow you can measure the <b>permeability</b> and compare it with Kozeny&ndash;Carman and Ergun,
-    see <b>channeling</b>, and release a tracer pulse to obtain the <b>residence-time distribution</b> and the axial dispersion coefficient.</p>
+    <p class="intro">A fluid flows through a bed of particles, and the design quantities of the bed &mdash; the pressure drop it
+    costs, the permeability that sets it, and the spread of residence times inside it &mdash; are normally taken from
+    correlations that average over the pores. This page computes the flow <b>inside the pores</b> instead, around every
+    particle, with the lattice-Boltzmann method, and measures those quantities from the simulated field.</p>
+    <p class="intro">The bed is a two-dimensional layer of disks. Flow enters from the left under a uniform driving force per
+    unit volume that stands in for the pressure gradient; that gradient is the governing cost of a packed bed, because it is what the pump
+    must supply. A few wide, connected pores carry most of the flow (channeling), while narrow throats and the wakes
+    behind particles are almost stagnant, and a tracer pulse released at the inlet comes out spread over a long tail.
+    The Theory panel derives how the simulation produces the permeability, compares it with Darcy, Kozeny&ndash;Carman
+    and Ergun, and obtains the residence-time distribution and the axial dispersion coefficient from the same field.</p>
+    <p class="intro"><b>A first look.</b> Open the <b>App</b> panel and let the default case run: a random bed at porosity
+    &epsilon; &asymp; 0.65 and particle Reynolds number Re<sub>p</sub> = 1 (Re<sub>p</sub> is defined in Theory &sect;6,
+    from the superficial velocity and the particle diameter). The metric cards settle on the bed's
+    permeability, reported as k/d&sup2; (the permeability k, in units of the particle diameter d squared). Then change
+    one thing &mdash; set the <i>Preset</i> in the sidebar to <i>Dense random bed</i>
+    (&epsilon; &asymp; 0.55) &mdash; and watch k/d&sup2; fall as the pores narrow. The Theory panel explains what that
+    number is and why it moves; the App panel is met again there in full, with sweeps over porosity and Reynolds number.</p>
     <div id="gpu-warn" class="warn" hidden></div>
     <div id="err" class="err" hidden></div>
     <div class="metrics">
@@ -153,8 +186,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <div class="metric"><div class="m-label">Throughput (MLUPS)</div><div class="m-value" id="m-mlups">&ndash;</div><div class="m-sub" id="m-mlups-sub"></div></div>
     </div>
     <nav class="tabs" data-panels="tpanel">
-      <button data-tab="panel-app" class="active">App</button>
-      <button data-tab="panel-theory">Theory</button>
+      <button data-tab="panel-theory" class="active">Theory</button>
+      <button data-tab="panel-app">App</button>
       <button data-tab="panel-python">Python (step by step)</button>
       <button data-tab="panel-gpu">WebGPU</button>
       <button data-tab="panel-compare">GPU vs Python</button>
@@ -162,7 +195,7 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
     </nav>
 
     <!-- ============================== APP ============================== -->
-    <section id="panel-app" class="tpanel">
+    <section id="panel-app" class="tpanel" hidden>
       <nav class="tabs" data-panels="spanel">
         <button data-tab="sub-flow" class="active">Flow field</button>
         <button data-tab="sub-rtd">Tracer &amp; RTD</button>
@@ -190,9 +223,9 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
           <div class="chart" id="chart-det"></div>
         </div>
         <div class="note">Flow is from left to right, driven by a uniform body force that stands in for the pressure gradient. The domain is
-        periodic, so particles leaving one edge re-enter at the opposite one. Most of the flow goes through a few connected wide pores:
-        this is <b>channeling</b>. Switch the view to <i>vorticity</i> to see the shear layers around the particles. Use <i>Mouse: add particles</i>
-        to block a channel and watch the permeability drop. The colours are scaled to the current maximum anywhere in the bed (gain &times;1). The tracer's <i>log scale</i> spans three decades, showing
+        periodic, so fluid leaving one edge re-enters at the opposite one; the tracer is the exception, and is not periodic
+        in x (Theory &sect;8). Most of the flow goes through a few connected wide pores: this is <b>channeling</b>. Theory &sect;11
+        sets the experiments for this view, one per key point. The colours are scaled to the current maximum anywhere in the bed (gain &times;1). The tracer's <i>log scale</i> spans three decades, showing
         the slow release from stagnant pockets that makes the long RTD tail.</div>
       </section>
       <section id="sub-rtd" class="spanel" hidden>
@@ -206,9 +239,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
           <div class="chart" id="chart-F"></div>
         </div>
         <div id="rtd-table"></div>
-        <div class="note">Try raising <i>Pe<sub>m</sub></i> (slower molecular diffusion): D<sub>L</sub>/D<sub>m</sub> grows almost in
-        proportion. This is mechanical dispersion, where streams that take different paths through the bed spread the pulse
-        regardless of molecular diffusion. In the empty-channel preset, compare the result with Taylor&ndash;Aris dispersion.</div>
+        <div class="note">The dispersion experiment for this view &mdash; raising <i>Pe<sub>m</sub></i> and watching
+        D<sub>L</sub>/D<sub>m</sub>, with the Taylor&ndash;Aris check in the empty-channel preset &mdash; is set in Theory &sect;11.</div>
       </section>
       <section id="sub-perm" class="spanel" hidden>
         <h3>Permeability vs porosity</h3>
@@ -216,7 +248,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         &tau; = 1.5) and measures k. The Kozeny constant fitted to all beds shows how far the capillary-bundle picture holds.</p>
         <div class="controls"><button class="btn primary" id="sw-eps-go">Run porosity sweep</button>
           <span class="status" id="sw-eps-status"></span></div>
-        <div class="progress"><div id="sw-eps-bar"></div></div>
+        <label class="status" for="sw-eps-bar">Porosity sweep progress</label>
+        <progress class="progress" id="sw-eps-bar" max="1" value="0"></progress>
         <div class="chart" id="chart-eps"></div>
         <p class="caption" id="sw-eps-note"></p>
         <h3>From Darcy to Ergun: the Reynolds sweep</h3>
@@ -225,15 +258,22 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         compared with Ergun's equation.</p>
         <div class="controls"><button class="btn primary" id="sw-re-go">Run Reynolds sweep</button>
           <span class="status" id="sw-re-status"></span></div>
-        <div class="progress"><div id="sw-re-bar"></div></div>
+        <label class="status" for="sw-re-bar">Reynolds sweep progress</label>
+        <progress class="progress" id="sw-re-bar" max="1" value="0"></progress>
         <div class="chart" id="chart-re"></div>
         <p class="caption" id="sw-re-note"></p>
       </section>
+      <p class="note">The App measures; it does not explain its own arithmetic. The <b>Python (step by step)</b> panel takes the
+      same bed and the same equations and works through the reference implementation one step at a time, with the checks
+      that validate it.</p>
     </section>
 
     <!-- ============================== THEORY ============================== -->
-    <section id="panel-theory" class="tpanel" hidden>
-      <div class="theory">@@THEORY@@</div>
+    <section id="panel-theory" class="tpanel">
+      <div class="panel-layout">
+        <aside class="panel-toc"><p class="toc-h">Contents</p>@@THEORY_TOC@@</aside>
+        <div class="theory">@@THEORY@@</div>
+      </div>
     </section>
 
     <!-- ============================== PYTHON ============================== -->
@@ -251,7 +291,10 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         <div class="controls"><button class="btn primary" id="wt-live" disabled>Run live with my inputs</button>
           <a class="btn" href="@@MOLAB_URL@@" target="_blank" rel="noopener">Open editable notebook in MoLab</a>
           <span class="status" id="wt-status">Waiting for Python to load&hellip;</span></div>
-        @@WALKTHROUGH@@
+        <div class="panel-layout">
+          <aside class="panel-toc"><p class="toc-h">Contents</p>@@WT_TOC@@</aside>
+          <div>@@WALKTHROUGH@@</div>
+        </div>
         <h3>Editable notebook</h3>
         <ul><li><a href="@@MOLAB_URL@@" target="_blank" rel="noopener">Open the editable notebook in MoLab (signed in)</a></li>
           <li><a href="walkthrough_molab.py" download>Download the notebook (.py)</a> to run locally with
@@ -269,6 +312,9 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         tracer dispersion in uniform flow, the moment analysis, and agreement with the page's JavaScript solver on the same bed.</p>
         @@PY_TEST@@
       </section>
+      <p class="note">The Python reference is the definition of the algorithm, and it is slow. The <b>WebGPU</b> panel shows the
+      same functions rewritten as GPU kernels, and states why that rewrite, and not a faster CPU, is what makes the live
+      simulation possible.</p>
     </section>
 
     <!-- ============================== WEBGPU ============================== -->
@@ -279,8 +325,18 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         <button data-tab="sub-wgsl">lbm.wgsl (compute)</button>
         <button data-tab="sub-render">render.wgsl &amp; gpu.js</button>
       </nav>
-      <section id="sub-guide" class="gpanel"><div class="theory">@@GPU_GUIDE@@</div></section>
-      <section id="sub-why" class="gpanel" hidden><div class="theory">@@WHY_GPU@@</div></section>
+      <section id="sub-guide" class="gpanel">
+        <div class="panel-layout">
+          <aside class="panel-toc"><p class="toc-h">Contents</p>@@GUIDE_TOC@@</aside>
+          <div class="theory">@@GPU_GUIDE@@</div>
+        </div>
+      </section>
+      <section id="sub-why" class="gpanel" hidden>
+        <div class="panel-layout">
+          <aside class="panel-toc"><p class="toc-h">Contents</p>@@WHY_TOC@@</aside>
+          <div class="theory">@@WHY_GPU@@</div>
+        </div>
+      </section>
       <section id="sub-wgsl" class="gpanel" hidden>
         <p>The compute shaders behind every chart in the App tab. Each function runs once per lattice cell, in parallel.</p>
         @@WGSL_SRC@@
@@ -291,6 +347,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         @@RENDER_SRC@@
         @@GPUJS_SRC@@
       </section>
+      <p class="note">Two implementations of one algorithm invite one question: do they agree? The <b>GPU vs Python</b> panel runs
+      the same case in both and compares the fields cell by cell.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
@@ -303,6 +361,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         <span class="status" id="cmp-status">Waiting for Python to load&hellip;</span></div>
       <div id="cmp-table"></div>
       <div class="chart" id="chart-cmp"></div>
+      <p class="note">Agreement settles correctness; it does not settle speed. The <b>Performance</b> panel races the same three
+      implementations on identical work and converts the result into the memory bandwidth that limits them all.</p>
     </section>
 
     <!-- ============================== PERFORMANCE ============================== -->
@@ -312,7 +372,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       pauses during the race.</p>
       <div class="controls"><button class="btn primary" id="race-go">Run the race (&asymp; 8 s)</button>
         <span class="status" id="race-status">Python loads in the background; without it the race has two contestants.</span></div>
-      <div class="progress"><div id="race-bar"></div></div>
+      <label class="status" for="race-bar">Race progress</label>
+      <progress class="progress" id="race-bar" max="1" value="0"></progress>
       <div class="metrics" id="race-metrics" hidden>
         <div class="metric"><div class="m-label">WebGPU</div><div class="m-value" id="r-gpu">&ndash;</div><div class="m-sub" id="r-gpu-sub"></div></div>
         <div class="metric"><div class="m-label">JavaScript, 1 core</div><div class="m-value" id="r-cpu">&ndash;</div><div class="m-sub" id="r-cpu-sub"></div></div>
@@ -322,7 +383,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <div class="chart" id="chart-race"></div>
       <p class="caption" id="race-bw"></p>
       <div class="note">MLUPS = million lattice-cell updates per second. A desktop GPU typically reaches 1,000&ndash;5,000 MLUPS for this
-      kernel, an integrated laptop GPU a few hundred, and a single CPU core 10&ndash;40. The <i>WebGPU</i> tab explains why.</div>
+      kernel, an integrated laptop GPU a few hundred, and a single CPU core 10&ndash;40 &mdash; typical measured values, below
+      the bandwidth ceilings tabulated in the <i>WebGPU</i> panel, which also explains why the gap exists.</div>
     </section>
   </div>
 </main>

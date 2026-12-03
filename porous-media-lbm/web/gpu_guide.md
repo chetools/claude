@@ -23,6 +23,11 @@ fn flow_step(@builtin(global_invocation_id) gid: vec3<u32>) {
 - `@workgroup_size(128)` says that threads come in groups of 128. They are scheduled together and could share fast memory.
 - JavaScript launches the kernel with `dispatchWorkgroups(ceil(n / 128))`, which runs one thread per cell.
 - `gid` is the thread's global index, the GPU equivalent of a loop counter.
+- `P` is the parameter struct — grid size, relaxation rates, body force — passed to every kernel in a uniform
+  buffer. The *Uniforms* section below defines it; until then, read `P.n` as "the number of cells" and `P.nx` as
+  "the number of cells in $x$".
+- Workgroup size is chosen per kernel: `flow_step` uses 128. A reduction kernel near the end of this guide
+  uses 256, for its own reasons.
 
 ### Streaming: `np.roll` becomes a neighbour read
 
@@ -83,14 +88,18 @@ struct Params { nx: u32, ny: u32, n: u32, pulse_t0: u32, ...
 @group(0) @binding(0) var<uniform> P: Params;
 ```
 
-JavaScript writes those 64 bytes with `queue.writeBuffer` whenever a sidebar value changes.
+JavaScript writes those 64 bytes with `queue.writeBuffer` whenever a sidebar value changes. In the struct, `wp` and `wm` are the TRT rates
+$\omega^+$ and $\omega^-$, and `gx`, `gy` are the components of the body force $\mathbf F$.
 
 ### Reductions: summing on the GPU
 
 Darcy's law needs $U_s$, the sum of $u_x$ over all cells. Reading half a million floats back to JavaScript every frame
 would be slow, so the `reduce` kernel sums them on the GPU.
-1. Each workgroup of 256 threads loads 256 cells into **workgroup memory** (`var<workgroup> sh`), which is fast,
-   on-chip and shared by the group.
+**Workgroup memory** is a small memory shared by the threads of one workgroup, much faster than the main buffers.
+A **barrier** is a point where every thread in the group waits until all have arrived, so no thread reads a value
+that another thread has not yet written. With those two ideas, the reduction is:
+
+1. Each workgroup of 256 threads loads 256 cells into workgroup memory (`var<workgroup> sh`).
 2. The group halves the problem eight times, with a `workgroupBarrier()` between steps so that every thread sees the others' writes.
 3. Thread 0 writes the group's partial sum.
 
@@ -109,3 +118,7 @@ writes, so the steps run in order without any synchronisation code.
 The canvas is drawn by a **fragment shader** (`render.wgsl`), a function that runs once per pixel. With one pixel per
 cell, it reads the velocity buffer that the compute kernels just wrote and maps it through a colour map. The data never
 leaves the GPU.
+
+Kernel by kernel, the guide has mapped the shader onto the Python. *Why the GPU is fast here*, the next sub-tab, takes
+the same kernels and counts what they cost: the bytes moved per cell and step, and the memory bandwidth that sets the
+speed of every implementation of this algorithm.

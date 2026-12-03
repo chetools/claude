@@ -21,6 +21,7 @@ require('fs').mkdirSync(out, {recursive: true});
   await page.waitForFunction(() => document.getElementById('m-lp').textContent.includes('$/yr'), null, {timeout: 60000});
   await page.waitForFunction(() => /\d/.test(document.getElementById('m-mi').textContent), null, {timeout: 60000});
   console.log('cards:', await page.$eval('.metrics', (e) => e.innerText.replace(/\s+/g, ' ')), `(${Date.now() - t0} ms)`);
+  await page.click('[data-tab="panel-app"]');
   await page.screenshot({path: `${out}/01-app.png`, fullPage: true});
   // sequential
   await page.click('[data-tab="sub-seq"]');

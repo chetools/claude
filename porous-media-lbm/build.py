@@ -102,6 +102,36 @@ def code_html(src, lexer):
     return highlight(src, lexer, HtmlFormatter(cssclass="codehilite"))
 
 
+def slugify(text):
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text).lower()
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text or "section"
+
+
+def add_ids_and_toc(src, prefix):
+    """Give every h2/h3 a fragment id; return (html, toc html). Fails loudly
+    on a duplicate slug (Hard Rule 11: no silent collisions)."""
+    items, seen = [], set()
+
+    def repl(m):
+        level, inner = m.group(1), m.group(2)
+        slug = f"{prefix}-{slugify(inner)}"
+        if slug in seen:
+            raise RuntimeError(f"duplicate heading id {slug}")
+        seen.add(slug)
+        items.append((level, slug, html.unescape(re.sub(r"<[^>]+>", "", inner))))
+        return f'<h{level} id="{slug}">{inner}</h{level}>'
+
+    out = re.sub(r"<h([23])>(.*?)</h\1>", repl, src, flags=re.S)
+    if not items:
+        raise RuntimeError(f"no headings found for TOC of {prefix}")
+    toc = "<ul>" + "".join(
+        f'<li class="l{lvl}"><a href="#{slug}">{html.escape(text)}</a></li>'
+        for lvl, slug, text in items) + "</ul>"
+    return out, toc
+
+
 # ---------------------------------------------------------------- walkthrough
 def build_walkthrough(mods):
     import runner
@@ -119,7 +149,7 @@ def build_walkthrough(mods):
             plots[key] = fig
             divs.append(f'<div class="wt-plot" data-wt-plot="{key}"></div>')
         blocks.append(
-            f'<div class="wt-step"><div class="wt-stepnum">Step {i + 1}</div>'
+            f'<div class="wt-step" id="wt-step-{i + 1}"><div class="wt-stepnum">Step {i + 1}</div>'
             f'<div class="wt-title">{html.escape(cell["title"])}</div>'
             f'<div class="wt-prose">{md_to_html(cell["md"], mods)}</div>'
             f'<details class="wt-code" open><summary>Code</summary>{code_html(code, PythonLexer())}</details>'
@@ -128,7 +158,10 @@ def build_walkthrough(mods):
             f'<div class="wt-meta" id="wt-meta-{i}"></div></div>')
         cells.append({"title": cell["title"], "code": code, "secs": r["secs"]})
         print(f"  step {i + 1:2d} {r['secs']:6.2f} s  {cell['title']}")
-    return "\n".join(blocks), plots, cells
+    wt_toc = "<ul>" + "".join(
+        f'<li class="l2"><a href="#wt-step-{i + 1}">Step {i + 1}: {html.escape(c["title"])}</a></li>'
+        for i, c in enumerate(walkthrough.CELLS)) + "</ul>"
+    return "\n".join(blocks), plots, cells, wt_toc
 
 
 def js_json(obj):
@@ -141,7 +174,7 @@ def main():
     args = ap.parse_args()
     mods = ensure_node_tools()
     print("running the Python breakdown (CPython)")
-    wt_html, wt_plots, wt_cells = build_walkthrough(mods)
+    wt_html, wt_plots, wt_cells, wt_toc = build_walkthrough(mods)
     print("generating the MoLab notebook")
     import make_molab
     nb = os.path.join(ROOT, "notebook", "walkthrough_molab.py")
@@ -150,13 +183,20 @@ def main():
         f.write(make_molab.generate())          # also checks one-definition-per-name
     print("rendering markdown + KaTeX")
     app_js = "\n".join(f"// ===== {f} =====\n" + read("web", f) for f in JS_FILES)
+    theory_html, theory_toc = add_ids_and_toc(md_to_html(read("web", "theory.md"), mods), "theory")
+    guide_html, guide_toc = add_ids_and_toc(md_to_html(read("web", "gpu_guide.md"), mods), "guide")
+    why_html, why_toc = add_ids_and_toc(md_to_html(read("web", "why_gpu.md"), mods), "why")
     parts = {
         "COUETTE_CSS": read("web", "base.css"),
         "PYGMENTS_CSS": HtmlFormatter().get_style_defs(".codehilite"),
-        "THEORY": md_to_html(read("web", "theory.md"), mods),
-        "GPU_GUIDE": md_to_html(read("web", "gpu_guide.md"), mods),
-        "WHY_GPU": md_to_html(read("web", "why_gpu.md"), mods),
+        "THEORY": theory_html,
+        "THEORY_TOC": theory_toc,
+        "GPU_GUIDE": guide_html,
+        "GUIDE_TOC": guide_toc,
+        "WHY_GPU": why_html,
+        "WHY_TOC": why_toc,
         "WALKTHROUGH": wt_html,
+        "WT_TOC": wt_toc,
         "PY_SRC": code_html(read("python", "lbm.py"), PythonLexer()),
         "PY_TEST": code_html(read("python", "test_lbm.py"), PythonLexer()),
         "WGSL_SRC": code_html(read("web", "lbm.wgsl"), WgslLexer()),

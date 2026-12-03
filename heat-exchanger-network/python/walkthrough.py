@@ -31,6 +31,32 @@ for _u in prob["hu"] + prob["cu"]:
     print(f"  {_u['name']:32s} {_u['Tin']:6.1f} -> {_u['Tout']:6.1f} C   price = {_u['cost']:7.2f} $/(kW yr)")
 '''),
 
+dict(title="Exchanger cost and the material of construction", md=r"""
+Both fluids touch the tubes, so the tube material must suit both; the shell only touches the
+shell-side fluid. `material_pairs` lists the shell/tube pairs of Seider et al. that fit, and
+`cheapest_pair` picks the pair with the lowest cost at a reference area of 100 m². An HF stream (Monel only) and seawater (titanium or brass)
+share no tube material, so that pair cannot be matched at all. Areas are carried in m² through the model;
+the cost function converts the area to ft² where its correlation requires it, so the 100 m² reference area
+and the 100 ft² in $F_M$ below are different quantities.
+
+With the Seider law the bare-module cost of one exchanger is
+$$C_{BM} = C_B(A)\,\big(F_{BM} + F_L F_P F_M(A) - 1\big),\qquad F_M = a + (A/100)^b\ \text{with } A \text{ in ft}^2,$$
+scaled by $\text{CEPCI}/567$ and annualised by the capital recovery factor.
+""", code=r'''
+law = prob["law"]
+print("cost law:", law["kind"])
+for _fluids in [(["Monel"], hen.MATERIALS), (["Monel"], ["Ti", "brass"]), (["SS", "Monel"], hen.MATERIALS)]:
+    _pairs = hen.material_pairs(*_fluids, hen.LAW_SEIDER)
+    print(f"  {str(_fluids[0]):20s} with {str(_fluids[1])[:28]:30s} -> {_pairs}")
+_A = [20, 50, 100, 200, 500, 1000]
+_traces = []
+for _pair in [("CS", "CS"), ("CS", "SS"), ("CS", "Monel"), ("CS", "Ti"), ("Ti", "Ti")]:
+    _kind, _p = hen.law_params(hen.seider_law(), _pair, 1.0)
+    _traces.append(dict(x=_A, y=[hen.unit_cost(_kind, _p, a)[0] for a in _A], name="/".join(_pair), mode="lines+markers"))
+figure(_traces, title="Annualised exchanger cost (Seider, CEPCI placeholder 800)",
+       xaxis=dict(title="area [m2]", type="log"), yaxis=dict(title="$/yr", type="log"))
+'''),
+
 dict(title="Bottom-up utility prices", md=r"""
 For the illustrative cases the utility prices are not typed in; they are built from energy prices
 (sidebar, with sources and dates on the page) by `utility_price`:
@@ -51,34 +77,11 @@ for _kind, _Tin, _Tout in [("steam", 165, 165), ("steam", 250, 250), ("furnace",
     print(f"  {_kind:9s} {_Tin:5.0f} C  {_c:8.2f} $/(kW yr)   ({_how})")
 '''),
 
-dict(title="Exchanger cost and the material of construction", md=r"""
-Both fluids touch the tubes, so the tube material must suit both; the shell only touches the
-shell-side fluid. `material_pairs` lists the shell/tube pairs of Seider et al. that fit, and
-`cheapest_pair` picks the cheapest one. An HF stream (Monel only) and seawater (titanium or brass)
-share no tube material, so that pair cannot be matched at all.
-
-With the Seider law the bare-module cost of one exchanger is
-$$C_{BM} = C_B(A)\,\big(F_{BM} + F_L F_P F_M(A) - 1\big),\qquad F_M = a + (A/100\ \text{ft}^2)^b,$$
-scaled by $\text{CEPCI}/567$ and annualised by the capital recovery factor.
-""", code=r'''
-law = prob["law"]
-print("cost law:", law["kind"])
-for _fluids in [(["Monel"], hen.MATERIALS), (["Monel"], ["Ti", "brass"]), (["SS", "Monel"], hen.MATERIALS)]:
-    _pairs = hen.material_pairs(*_fluids, hen.LAW_SEIDER)
-    print(f"  {str(_fluids[0]):20s} with {str(_fluids[1])[:28]:30s} -> {_pairs}")
-_A = [20, 50, 100, 200, 500, 1000]
-_traces = []
-for _pair in [("CS", "CS"), ("CS", "SS"), ("CS", "Monel"), ("CS", "Ti"), ("Ti", "Ti")]:
-    _kind, _p = hen.law_params(hen.seider_law(), _pair, 1.0)
-    _traces.append(dict(x=_A, y=[hen.unit_cost(_kind, _p, a)[0] for a in _A], name="/".join(_pair), mode="lines+markers"))
-figure(_traces, title="Annualised exchanger cost (Seider, CEPCI placeholder 800)",
-       xaxis=dict(title="area [m2]", type="log"), yaxis=dict(title="$/yr", type="log"))
-'''),
-
 dict(title="Which matches are allowed", md=r"""
 `hen.Model` "compiles" the problem: for every hot/cold pair it decides whether the match is allowed
 (not forbidden, a common material exists, and the hot inlet is hotter than the cold inlet by more than
-EMAT), its overall coefficient $1/U = 1/h_\text{hot} + 1/h_\text{cold}$, and its cost parameters. It also
+EMAT — the compilation test at the inlets; the network model applies EMAT at both ends of every match),
+its overall coefficient $1/U = 1/h_\text{hot} + 1/h_\text{cold}$, and its cost parameters. It also
 lists the utilities that can serve each stream at its target temperature.
 """, code=r'''
 model = hen.Model(prob)
@@ -130,7 +133,8 @@ print(f"energy penalty of the forbidden matches: {lp['cost'] - free['cost']:.1f}
 '''),
 
 dict(title="Step 2: MILP for the fewest matches", md=r"""
-With the utility loads fixed at their targets, binaries $y_{ij}$ say whether hot $i$ and cold $j$
+With the utility loads fixed at their targets, binaries $y_{ij}$ (the $y_{ab}$ of Theory §5, with the
+utilities counted as streams) say whether hot $i$ and cold $j$
 exchange any heat, and $\sum_k q_{ijk} \le U_{ij}\,y_{ij}$ with $U_{ij} = \min(Q_i, Q_j)$.
 Minimising $\sum w_{ij} y_{ij}$ ($w=1$: count the units) gives the minimum number of matches and
 their loads (`milp_matches`, HiGHS through scipy). Utilities count as streams here.
@@ -178,8 +182,9 @@ for _m in range(min(4, len(xs))):
 dict(title="Step 3: NLP for the loads (log barrier + L-BFGS)", md=r"""
 For a fixed topology the loads are found by minimising
 $$\varphi(q) = \frac{\text{TAC}(q)}{s} - \tau\sum_c \ln(\text{slack}_c) + \mu\sum_s r_s^2 ,$$
-where the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
-*linear* in $q$), and $r_s$ is the utility load of a stream whose utility is switched off.
+where $s$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
+*linear* in $q$), and $r_s$ is the utility load of a stream whose utility is switched off, divided by
+that stream's duty — the normalised form of Theory §7.
 $\tau$ falls from $10^{-3}$ to $10^{-9}$ and $\mu$ rises; each level is an L-BFGS run whose steps never
 leave the region where every slack is positive. `improve_placement` then tries moving single matches
 to other stages and switching utilities.
@@ -197,7 +202,9 @@ for _u in seq["units"]:
 dict(title="Simulated annealing over the topology", md=r"""
 `anneal` searches the superstructure itself: each move adds a match, removes one, moves one to another
 stage, or changes a utility. Every candidate gets its own optimal loads (previous step, warm-started),
-and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ while $T$ falls geometrically.
+and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ while $T$ falls geometrically,
+where $\Delta$ is the change in the annealing objective of Theory §9 — TAC plus the missed-target penalty,
+not TAC alone.
 Forbidden and material-incompatible pairs are never proposed. A short run in Python; the page runs
 long ones in Rust, several chains in parallel.
 """, code=r'''

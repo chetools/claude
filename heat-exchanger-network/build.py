@@ -91,7 +91,46 @@ def md_to_html(text, mods):
 
     out = re.sub(r"<p>\s*MATHX(\d+)X\s*</p>", restore, out)
     out = re.sub(r"MATHX(\d+)X", restore, out)
-    return out.replace("DOLLARX", "$")
+    return add_heading_ids(out.replace("DOLLARX", "$"))
+
+
+def slugify(text, used):
+    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "section"
+    base, n = s, 2
+    while s in used:
+        s = f"{base}-{n}"; n += 1
+    used.add(s)
+    return s
+
+
+def add_heading_ids(html_out):
+    """Give every h2/h3 a fragment identifier (AGENTS.md Hard Rule 10)."""
+    used = set()
+
+    def repl(m):
+        tag, attrs, inner = m.group(1), m.group(2) or "", m.group(3)
+        if "id=" in attrs:
+            return m.group(0)
+        text = re.sub(r"<[^>]+>", "", inner)
+        return f'<{tag} id="{slugify(text, used)}"{attrs}>{inner}</{tag}>'
+
+    return re.sub(r"<(h[23])(\s[^>]*)?>(.*?)</\1>", repl, html_out, flags=re.S)
+
+
+def toc_html(md_text, used, title="Contents"):
+    """Table of contents from the ## / ### headings of a Markdown source."""
+    items = []
+    for line in md_text.splitlines():
+        m = re.match(r"(#{2,3})\s+(.*)", line)
+        if m:
+            text = re.sub(r"[*`$]", "", m.group(2)).strip()
+            items.append((len(m.group(1)), text, slugify(text, used)))
+    if not items:
+        raise RuntimeError("TOC requested for a source with no headings")
+    lis = "".join(
+        f'<li class="toc-l{lvl}"><a href="#{slug}">{html.escape(text)}</a></li>'
+        for lvl, text, slug in items)
+    return f'<nav class="toc" aria-label="{title}"><div class="toc-h">{title}</div><ul>{lis}</ul></nav>'
 
 
 def _fence(code, lang, attrs):
@@ -123,7 +162,7 @@ def build_walkthrough(mods):
             plots[key] = fig
             divs.append(f'<div class="wt-plot" data-wt-plot="{key}"></div>')
         blocks.append(
-            f'<div class="wt-step"><div class="wt-stepnum">Step {i + 1}</div>'
+            f'<div class="wt-step" id="wt-step-{i + 1}"><div class="wt-stepnum">Step {i + 1}</div>'
             f'<div class="wt-title">{html.escape(cell["title"])}</div>'
             f'<div class="wt-prose theory">{md_to_html(cell["md"], mods)}</div>'
             f'<details class="wt-code" open><summary>Code</summary>{code_html(code, PythonLexer())}</details>'
@@ -164,10 +203,24 @@ def main():
     import hen
     print("rendering markdown + KaTeX")
     highs_dir = os.path.join(mods, "highs", "build")
+    theory_src = read("web", "theory.md")
+    # citation gate (AGENTS.md Hard Rule 7, mechanical layer): every work named
+    # in the References must also be cited in the body, and vice versa.
+    body, _, refs = theory_src.partition("## References")
+    for name in ("Linnhoff", "Papoulias", "Yee", "Letsios", "Seider", "Turton"):
+        if name not in body or name not in refs:
+            raise RuntimeError(f"citation check failed for {name}: cited in body={name in body}, in references={name in refs}")
+    import walkthrough as _wt
+    wt_toc = ('<nav class="toc" aria-label="Contents"><div class="toc-h">Contents</div><ul>'
+              + "".join(f'<li class="toc-l2"><a href="#wt-step-{i + 1}">Step {i + 1}: {html.escape(c["title"])}</a></li>'
+                        for i, c in enumerate(_wt.CELLS)) + "</ul></nav>")
     parts = {
         "COUETTE_CSS": read("web", "base.css"),
         "PYGMENTS_CSS": HtmlFormatter().get_style_defs(".codehilite"),
-        "THEORY": md_to_html(read("web", "theory.md"), mods),
+        "THEORY": md_to_html(theory_src, mods),
+        "THEORY_TOC": toc_html(theory_src, set()),
+        "WT_TOC": wt_toc,
+        "RUST_TOC": toc_html(read("web", "rust_guide.md"), set()),
         "RUST_GUIDE": md_to_html(read("web", "rust_guide.md"), mods),
         "WHY_FAST": md_to_html(read("web", "why_fast.md"), mods),
         "WALKTHROUGH": wt_html,
@@ -205,7 +258,7 @@ def main():
     if left:
         raise RuntimeError(f"unfilled placeholders after substitution: {left[:5]}")
     os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
-    dst = os.path.join(ROOT, "dist", f"{PAGE}-standalone.html")
+    dst = os.path.join(ROOT, "dist", f"{PAGE}-standalone-v2.html")
     with open(dst, "w", encoding="utf-8") as f:
         f.write(page)
     print(f"wrote {dst} ({len(page) / 1e6:.1f} MB)")

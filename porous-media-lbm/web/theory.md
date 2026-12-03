@@ -1,11 +1,10 @@
 ## 1. The physical picture
 
-Packed beds are everywhere in chemical engineering: catalytic reactors, adsorbers, ion-exchange columns, filters,
-chromatography. Design work treats them as a **continuum**. A pressure-drop correlation (Ergun) gives the pumping cost,
+Design work treats a packed bed as a **continuum**. A pressure-drop correlation (Ergun) gives the pumping cost,
 and an axial dispersion coefficient $D_L$, or a number of tanks in series, gives the spread of residence times. Both are
-averages over a pore structure that nobody solves directly.
+averages over a pore structure that the correlations do not resolve.
 
-This page solves it directly. The Navier–Stokes equations are integrated **inside the pores**, around every particle,
+This page resolves it. The Navier–Stokes equations are integrated **inside the pores**, around every particle,
 and the continuum quantities are then *measured* from the result:
 
 - **Permeability.** With the flow known everywhere, the superficial velocity $U_s$ and the driving force give $k$ through Darcy's law (§7).
@@ -29,7 +28,7 @@ $$
 $$
 
 The **permeability** $k$ (units m², or darcy, $1\,\mathrm D \approx 0.987\times10^{-12}\,\mathrm m^2$) is a property of the
-geometry alone. Dimensional analysis says $k = d^2\,\phi(\varepsilon, \text{shape, arrangement})$, so the page reports
+geometry alone. The dynamic viscosity $\mu$ has units Pa·s. Dimensional analysis says $k = d^2\,F(\varepsilon, \text{shape, arrangement})$ for some function $F$, so the page reports
 $k/d^2$.
 
 **Kozeny–Carman: the capillary-bundle model.** Replace the pore space by a bundle of tortuous tubes with the same
@@ -40,9 +39,13 @@ r_h = \frac{\varepsilon}{a_s(1-\varepsilon)},\qquad a_s = \frac{\text{particle s
 \begin{cases} 6/d & \text{spheres}\\ 4/d & \text{cylinders (disks in 2D)}\end{cases}
 $$
 
-Laminar flow in a tube gives a mean velocity proportional to $r_h^2\,\Delta p/L_e$. The fluid in the pores moves at
-$U_s/\varepsilon$ along paths of length $L_e > L$. Collecting the shape factor and the tortuosity $(L_e/L)^2$ into one
-**Kozeny constant** $K$:
+For laminar flow in a tube the mean velocity is $u_{\text{pore}} = \dfrac{r_h^2}{2\mu}\dfrac{\Delta p}{L_e}$, where
+$\Delta p$ is the pressure drop (units Pa), $\mu$ is the dynamic viscosity (units Pa·s), $L_e$ is the length of the
+tortuous pore path (units m), and the factor 2 is the circular-tube value (another section shape changes it). The
+fluid in the pores moves along paths of length $L_e > L$, where $L$ is the bed length (units m), and only the
+component along the bed axis drives the through-flow, so the superficial velocity is
+$U_s = \varepsilon\,u_{\text{pore}}\,(L/L_e)$. Substituting $r_h$ and comparing with Darcy's law gives the
+permeability, with the shape factor and the tortuosity $(L_e/L)^2$ collected into one **Kozeny constant** $K$:
 
 $$
 k = \frac{\varepsilon^3}{K\,a_s^2\,(1-\varepsilon)^2}.
@@ -78,7 +81,12 @@ $$
 \frac{k}{a^2} = \frac{1}{8\phi}\left(-\ln\phi - 1.476 + 2\phi - 1.774\phi^2 + 4.076\phi^3\right).
 $$
 
-For dense arrays there is Gebart's lubrication result, $k = \frac{16}{9\pi\sqrt2}\left(\sqrt{\phi_{\max}/\phi} - 1\right)^{5/2}a^2$
+For dense arrays there is Gebart's lubrication result,
+
+$$
+k = \frac{16}{9\pi\sqrt2}\left[\left(\phi_{\max}/\phi\right)^{1/2} - 1\right]^{5/2}a^2,
+$$
+
 with $\phi_{\max} = \pi/4$. These are used to check the solver (*Tests* tab and the *square array* preset).
 
 ## 3. The lattice-Boltzmann method
@@ -94,7 +102,15 @@ $$
 where collisions relax $f$ towards a local Maxwellian $f^{\mathrm{eq}}$ over a time $\tau$. The density and momentum are
 its moments: $\rho = \int f\,\mathrm d\boldsymbol\xi$, $\rho\mathbf u = \int \boldsymbol\xi f\,\mathrm d\boldsymbol\xi$.
 
-LBM keeps only a handful of velocities, chosen so that the moments that matter are still exact. On the **D2Q9** lattice
+Two results from kinetic theory are used in what follows, and no more: that the moments of $f$ are the density and
+momentum, and that the Chapman–Enskog expansion quoted below makes those moments obey the Navier–Stokes equations.
+The expansion is stated, not derived; Krüger et al. (References) give it in full, and no later result on this page
+depends on its steps, only on the viscosity and pressure relations it produces.
+
+LBM keeps only a handful of velocities, chosen so that the moments that matter are still exact. Nine velocities
+suffice because the quantities that enter the Navier–Stokes equations — mass, momentum, and the momentum flux — are
+finite sums over the populations, and the set below, with its weights, makes those sums equal to the Maxwellian's
+moments through fourth order, the order the momentum flux requires. On the **D2Q9** lattice
 each cell holds nine populations $f_i$, moving with $\mathbf c_i \in \{(0,0), (\pm1,0), (0,\pm1), (\pm1,\pm1)\}$. With
 weights $w_i = 4/9, 1/9, 1/36$ (rest, axis, diagonal), the lattice reproduces the Maxwellian moments up to fourth order
 with sound speed $c_s = 1/\sqrt3$. The equilibrium is the Maxwellian expanded to second order in $\mathbf u$:
@@ -111,7 +127,7 @@ f_i(\mathbf x + \mathbf c_i, t+1) = f_i(\mathbf x, t) - \frac{1}{\tau}\left(f_i 
 $$
 
 A multiscale (Chapman–Enskog) expansion shows that, for small Mach number $\mathrm{Ma} = |\mathbf u|/c_s$, the moments
-obey the Navier–Stokes equations with
+obey the Navier–Stokes equations, with pressure $p$ and kinematic viscosity $\nu$ given by
 
 $$
 p = \rho\,c_s^2,\qquad \nu = c_s^2\left(\tau - \tfrac12\right).
@@ -141,7 +157,9 @@ check). Interpolated schemes (Bouzidi, Ginzburg) remove most of this error at so
 
 **Periodic domain and body force.** The domain is periodic in $x$ (and in $y$ unless walls are chosen). A periodic
 domain cannot hold a mean pressure drop, so the flow is driven instead by a uniform **body force** $g$ per unit volume,
-which is equivalent to $-\mathrm dp/\mathrm dx$. Guo's scheme adds it to second order. The velocity includes half the
+which is equivalent to $-\mathrm dp/\mathrm dx$. Guo's scheme adds it to second order. The force is written $g$ where
+its scalar (driving-gradient) form is meant, as in §7, and $\mathbf F$ where its vector form enters the Guo source
+below; $\mathbf F$ is the same force, directed along the flow. The velocity includes half the
 force,
 
 $$
@@ -198,6 +216,8 @@ $$
 Re_p = \frac{U_s d}{\nu},\qquad Pe_m = \frac{u\,d}{D_m}.
 $$
 
+In these groups $d$ is the particle diameter, $d = d_p$; $u$ in $Pe_m$ is the interstitial velocity (the
+pore-average speed, $U_s/\varepsilon$); and $g_{\mathrm{lat}}$ is the body force $g$ in lattice units.
 Any lattice run with the same $Re_p$, $Pe_m$ and geometry represents the physical bed exactly. Lattice speeds must stay
 small (low Mach number), so a given $Re_p$ is reached with the largest viscosity the accuracy allows. In creeping flow
 ($Re_p \ll 1$) only the geometry matters, and $k/d^2$ is universal. The pressure gradient in SI units follows from
@@ -212,6 +232,8 @@ k = \frac{\nu\,U_s}{g},\qquad U_s = \frac{1}{A}\int_A u_x\,\mathrm dA ,
 $$
 
 where $U_s$ is the **superficial** velocity: $u_x$ averaged over the whole domain, solid cells (where $u = 0$) included.
+The $\nu$ form of the relation uses the lattice density $\rho = 1$ of §6, under which $\nu = \mu/\rho$ makes it the
+same statement as $k = \mu U_s/g$.
 Starting from rest, momentum diffuses through the pores in about one viscous time $d^2/\nu$. The page calls the flow
 steady when $k$ changes by less than $2\times10^{-4}$ over half a viscous time.
 
@@ -228,7 +250,8 @@ $$
 $$
 
 It is solved with its own lattice on the same grid: **D2Q5** (rest plus four neighbours, $w_0 = 1/3$, $w_{1..4} = 1/6$,
-$c_s^2 = 1/3$), with the linear equilibrium
+$c_s^2 = 1/3$). Its populations are written $g_i$ — the conventional letter for a second distribution, not the body
+force $g$ of §4 — with the linear equilibrium
 
 $$
 g_i^{\mathrm{eq}} = w_i\,c\,\left(1 + 3\,\mathbf c_i\cdot\mathbf u\right).
@@ -268,7 +291,8 @@ Two practical corrections are applied:
   and $t_p^2/12$ to the variance, and both are subtracted.
 - **Tails.** Fluid trapped behind particles and in dead-end pores releases tracer slowly, giving a long, nearly
   exponential tail. The variance weights late times heavily, so truncating the tail biases it low. Beyond the last
-  sample the signal is extended as $\bar c_T\,e^{-(t-T)/\lambda}$, with $\lambda$ fitted to the last quarter of the record.
+  sample the signal is extended as $\bar c_T\,e^{-(t-T)/\lambda}$, where $T$ is the time of the last sample,
+$\bar c_T$ is the detector signal at $T$, and $\lambda$ is fitted to the last quarter of the record.
 
 **The axial dispersion model** treats the bed as plug flow at the interstitial velocity $u$ plus a Fickian dispersion
 coefficient $D_L$ that lumps all mixing mechanisms:
@@ -278,15 +302,18 @@ $$
 $$
 
 Its response to a pulse depends on the boundary conditions at the bed ends (open or closed). The page sidesteps
-them with the **two-detector method**. Between two planes *inside* the bed, means and variances add, and for the
+them with the **two-detector method**. Between two planes *inside* the bed, separated by the distance
+$\Delta\ell$ (units m; not the lattice spacing $\Delta x$ of §6), means and variances add, and for the
 dispersion model
 
 $$
-\Delta\bar t = \frac{\Delta x}{u},\qquad \Delta\sigma^2 = \frac{2D_L\,\Delta x}{u^3}\quad\Longrightarrow\quad
-\frac{\Delta\sigma^2}{\Delta\bar t^{\,2}} = \frac{2}{Pe},\qquad D_L = \frac{\Delta\sigma^2\,\Delta x^2}{2\,\Delta\bar t^{\,3}},
+\Delta\bar t = \frac{\Delta\ell}{u},\qquad \Delta\sigma^2 = \frac{2D_L\,\Delta\ell}{u^3}\quad\Longrightarrow\quad
+\frac{\Delta\sigma^2}{\Delta\bar t^{\,2}} = \frac{2}{Pe},\qquad D_L = \frac{\Delta\sigma^2\,\Delta\ell^2}{2\,\Delta\bar t^{\,3}},
 $$
 
-whatever happens upstream of the first detector or downstream of the second. The **tanks-in-series** model with the
+whatever happens upstream of the first detector or downstream of the second. In these two-detector relations $Pe$ is
+built on the detector separation, $Pe = u\,\Delta\ell/D_L$, not on the bed length $L$ of the dispersion model above;
+$D_L$ is the same coefficient in both. The **tanks-in-series** model with the
 same variance has $N = \Delta\bar t^{\,2}/\Delta\sigma^2 = Pe/2$. Its response is the gamma distribution
 $E(\theta) = N^N\theta^{N-1}e^{-N\theta}/\Gamma(N)$ in $\theta = t/\bar t$. The RTD tab overlays both models on the
 measured $E(\theta)$. They match the peak but not the long tail, which comes from stagnant pockets that neither model has.
@@ -296,7 +323,8 @@ measured $E(\theta)$. They match the peak but not the long tail, which comes fro
 - **Molecular diffusion** dominates at very low $Pe_m$: $D_L/D_m \to \varepsilon/\text{tortuosity}$, below 1.
 - **Mechanical dispersion** dominates in the usual range. Fluid elements take different paths at different speeds, so
   $D_L \propto u\,d$ and $D_L/D_m$ grows roughly in proportion to $Pe_m$. For random packings of spheres the classic
-  correlation is $D_L/D_m \approx 0.7 + 0.5\,Pe_m$, which is a particle Péclet number $u d/D_L \approx 2$.
+  correlation is $D_L/D_m \approx 0.7 + 0.5\,Pe_m$, which at large $Pe_m$, where the constant term is negligible,
+  amounts to a particle Péclet number $u d/D_L \approx 2$.
 - **Stagnant zones and boundary layers** add contributions that grow faster than $Pe_m$ (holdup dispersion). They give
   the long tails seen here, and are stronger in 2D because the flow cannot go around particles in the third direction.
 
@@ -308,7 +336,7 @@ $$
 D_{\mathrm{eff}} = D_m\left(1 + \frac{Pe_h^2}{210}\right),\qquad Pe_h = \frac{U h}{D_m},
 $$
 
-once $t \gg h^2/D_m$. The RTD tab prints this prediction next to the measured value. The same preset checks the
+once $t \gg h^2/D_m$, where $U$ is the mean velocity in the channel. The RTD tab prints this prediction next to the measured value. The same preset checks the
 flow: the permeability of a plane channel is $k = h^2/12$ (per unit open width), or $(h^2 + \tfrac12)/12$ exactly when the
 parabola is averaged over the $h$ cell centres, as the lattice does. Mechanical dispersion in a packed bed is the same idea:
 velocity differences between flow paths, smoothed out by diffusion across them.
@@ -334,16 +362,30 @@ a few kilobytes of reduced statistics (sums for $U_s$, detector signals) are rea
 
 ## 11. Using the page
 
-- **App → Flow field.** The live simulation.
-  - Pause/restart, re-seed the bed, add or remove particles with the mouse.
-  - Switch the view between speed, vorticity, tracer and pressure.
-  - The charts show the permeability converging and the detector signals after a pulse.
-- **App → Tracer & RTD.** $E(\theta)$, $F(\theta)$, the moment analysis and the fitted Péclet number / number of tanks.
-- **App → Permeability & Ergun.** A porosity sweep (Kozeny–Carman) and a Reynolds sweep (Ergun), each run to steady
-  state on the GPU.
-- **Python (step by step).** The numpy reference, with an editable MoLab notebook.
-- **GPU vs Python.** The same case run by the shaders and by numpy, compared cell by cell.
-- **Performance.** WebGPU vs JavaScript vs numpy, in million lattice updates per second.
+The landing gave a first look at the App: the default bed, one change of preset, and the fall in $k/d^2$ to watch for.
+In full, the App adds the experiments that test the sections above, one per key point.
+
+- **Permeability and Kozeny–Carman (§2, §7).** In *App → Permeability & Ergun*, run the porosity sweep. Each bed is run
+  to steady creeping flow and $k$ is measured by §7; the fitted Kozeny constant $K$ states, in one number, how far the
+  capillary-bundle picture of §2 holds for a 2D bed of disks. Compare it with $K \approx 5$ for spheres.
+- **Channeling (§1).** In *App → Flow field*, switch the view to vorticity — the local rotation rate of the fluid,
+  $\omega = \partial u_y/\partial x - \partial u_x/\partial y$ (units 1/s in physical units), whose magnitude is
+  largest in the shear layers — to see the layers that bound the fast
+  paths, then use *Mouse: add particles* to block the widest channel. The permeability falls by more than the added
+  solid fraction alone would suggest, because the blocked path carried a disproportionate share of the flow.
+- **TRT and the Reynolds sweep (§5).** The Reynolds sweep drives one bed harder while the viscosity is lowered at fixed
+  $\Lambda = 3/16$, which §5 shows leaves the steady flow unchanged. Both coefficients of Ergun's form in §2 are then
+  fitted from the simulated friction factors, so the viscous coefficient can be compared with $16K$ for disks.
+- **Dispersion (§8, §9).** In *App → Tracer & RTD*, raise $Pe_m$ (slower molecular diffusion) and repeat the pulse.
+  $D_L/D_m$ grows almost in proportion to $Pe_m$ — mechanical dispersion, not diffusion, sets the spread — while the
+  long tail from stagnant pockets remains, which neither the dispersion model nor tanks in series reproduces.
+- **Taylor–Aris (§9).** The empty-channel preset removes the particles. The measured dispersion is then checked
+  against $D_m(1 + Pe_h^2/210)$ and the channel permeability against $k = h^2/12$: the two exact results the bed
+  results are anchored to.
+
+What the App cannot show is its own arithmetic. The *Python (step by step)* panel works through the reference
+implementation that defines the calculation, with the tests that validate it; the panels after it show the GPU
+implementation, check the two against each other, and measure the speed that makes the live simulation possible.
 
 ## References
 

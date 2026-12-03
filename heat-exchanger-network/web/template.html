@@ -49,6 +49,18 @@ table.mm td.forb{background:#eceef1}
 .theory th,.theory td{border-bottom:1px solid var(--card-border);padding:.3rem .6rem;text-align:left;vertical-align:top}
 .theory th{background:#fafbfc}
 .theory code{background:#f3f4f6;padding:.05rem .3rem;border-radius:.25rem;font-size:.9em}
+nav.tabs[data-panels="tpanel"]{position:sticky;top:0;z-index:60;background:#fff}
+.toc{border:1px solid var(--card-border);border-radius:.5rem;background:#fafbfc;padding:.7rem 1rem;margin:0 0 1.2rem}
+.toc .toc-h{font-weight:600;margin-bottom:.3rem}
+.toc ul{list-style:none;margin:0;padding:0}
+.toc li{margin:.18rem 0}
+.toc .toc-l3{margin-left:1.1rem;font-size:.92rem}
+.toc a{color:var(--text);text-decoration:none}
+.toc a:hover{color:var(--st-red)}
+@media (min-width:1100px){
+  .toc{float:right;width:250px;position:sticky;top:64px;margin:0 0 1rem 1.5rem;max-height:calc(100vh - 80px);overflow:auto}
+}
+h2[id],h3[id],.wt-step[id]{scroll-margin-top:70px}
 .wt-out pre{background:#fff;border:1px dashed #d0d3d9;border-radius:.5rem;padding:.7rem 1rem;
   margin:0;font-size:.84rem;overflow-x:auto;white-space:pre}
 .wt-out pre.err{color:#8f2b22;border-color:#f5c6c1}
@@ -163,11 +175,17 @@ svg .match{cursor:pointer}
   <div id="fatal" class="err" hidden></div>
   <div id="app">
     <h1>Heat exchanger network synthesis</h1>
-    <p class="intro">Design the exchangers that move heat from hot to cold process streams, with
-    <b>forbidden matches</b> as hard constraints, <b>material-dependent exchanger costs</b> and
-    <b>utility prices built up from energy prices</b>. Follow the sequential method (LP targets &rarr; MILP
-    matches &rarr; NLP network), draw your own network on the grid diagram, or let simulated annealing
-    search the stage-wise superstructure.</p>
+    <p class="intro">A heat exchanger network recovers heat between a process&rsquo;s hot and cold streams, so
+    that less heat is bought from utilities and less is rejected to cooling. The stakes are the energy bill and
+    the exchanger capital, and the restrictions are not decoration: on the default case, pairings
+    <b>forbidden</b> on safety grounds and pairs whose fluids share no tube material raise the utility cost
+    target from 20,116&nbsp;$/yr to 69,975&nbsp;$/yr. The page designs the network by the sequential method:
+    a linear programme (LP) sets the utility targets, a mixed-integer linear programme (MILP) finds the fewest
+    matches that can carry them, and a nonlinear programme (NLP) optimises the loads of the resulting network.
+    <b>First look:</b> the default case is an oxidation unit, in which compressed oxygen is not matched with the
+    hydrocarbon streams. In the App, set EMAT (the exchanger minimum approach temperature) from 10&nbsp;K to
+    5&nbsp;K and watch the utility cost target fall to 56,680&nbsp;$/yr. The Theory panel derives every
+    quantity the App displays, in the order the App uses them.</p>
     <div id="err" class="err" hidden></div>
     <div class="metrics">
       <div class="metric"><div class="m-label">Utility cost target (LP)</div>
@@ -176,12 +194,12 @@ svg .match{cursor:pointer}
         <div class="m-value" id="m-pen">&ndash;</div><div class="m-sub" id="m-pen-sub"></div></div>
       <div class="metric"><div class="m-label">Fewest matches (MILP)</div>
         <div class="m-value" id="m-mi">&ndash;</div><div class="m-sub" id="m-mi-sub"></div></div>
-      <div class="metric"><div class="m-label">Lowest TAC so far</div>
+      <div class="metric"><div class="m-label">Lowest total annualised cost (TAC) so far</div>
         <div class="m-value" id="m-tac">&ndash;</div><div class="m-sub" id="m-tac-sub"></div></div>
     </div>
     <nav class="tabs" data-panels="tpanel">
-      <button data-tab="panel-app" class="active">App</button>
-      <button data-tab="panel-theory">Theory</button>
+      <button data-tab="panel-theory" class="active">Theory</button>
+      <button data-tab="panel-app">App</button>
       <button data-tab="panel-python">Python (step by step)</button>
       <button data-tab="panel-rust">Rust</button>
       <button data-tab="panel-compare">Rust vs Python</button>
@@ -190,7 +208,7 @@ svg .match{cursor:pointer}
     </nav>
 
     <!-- ============================== APP ============================== -->
-    <section id="panel-app" class="tpanel">
+    <section id="panel-app" class="tpanel" hidden>
       <nav class="tabs" data-panels="spanel">
         <button data-tab="sub-streams" class="active">Streams &amp; targets</button>
         <button data-tab="sub-seq">Sequential synthesis</button>
@@ -225,8 +243,9 @@ svg .match{cursor:pointer}
         </div>
         <h3>Step 1 &mdash; LP: utility targets</h3><div id="seq-lp"></div>
         <h3>Step 2 &mdash; MILP: fewest matches</h3><div id="seq-mi"></div>
-        <h3>Step 3 &mdash; NLP: network and loads</h3>
-        <p class="caption">Each MILP match gets its own stage, ordered by the mean temperature of its heat; Rust then optimises
+        <h3>Step 3 &mdash; network and loads</h3>
+        <p class="caption">Each MILP match gets its own stage, ordered by the mean temperature of its heat; the Rust solver
+          (of the Rust panel) then optimises
           the loads (log-barrier + L-BFGS) and a greedy search moves single matches between stages and switches utilities on/off.</p>
         <div id="seq-net" class="netbox"></div><div id="seq-units" class="tablewrap"></div>
         <div class="controls"><button class="btn small" id="seq-to-grid" disabled>Open this network in the grid diagram</button></div>
@@ -262,16 +281,20 @@ svg .match{cursor:pointer}
           <div class="field"><label for="sa-seed">Seed</label><input id="sa-seed" type="number" value="1" step="1"></div>
           <div><button class="btn primary" id="sa-go">Run</button> <button class="btn" id="sa-stop" disabled>Stop</button></div>
         </div>
-        <div class="progress"><div id="sa-bar"></div></div>
+        <div><label for="sa-bar">Annealing progress</label>
+        <progress id="sa-bar" max="1" value="0" style="display:block;width:100%;max-width:520px;margin:.5rem 0"></progress></div>
         <div class="status" id="sa-status"></div>
         <div class="chart" id="chart-sa"></div>
         <div id="sa-net" class="netbox"></div><div id="sa-units" class="tablewrap"></div>
         <div class="controls"><button class="btn small" id="sa-to-grid" disabled>Open this network in the grid diagram</button></div>
       </section>
+      <p class="caption">Every number in this panel is computed by the steps the Theory panel derives. The Python
+        panel works through the same computation in code, step by step, on the default case.</p>
     </section>
 
     <!-- ============================== THEORY ============================== -->
-    <section id="panel-theory" class="tpanel" hidden>
+    <section id="panel-theory" class="tpanel">
+      @@THEORY_TOC@@
       <div class="theory">@@THEORY@@</div>
     </section>
 
@@ -283,6 +306,7 @@ svg .match{cursor:pointer}
         <button data-tab="sub-pytest">Tests</button>
       </nav>
       <section id="sub-wt" class="ppanel">
+        @@WT_TOC@@
         <p>The Python reference, <code>hen.py</code>, one step at a time. Every output below was produced by running the cell
           (CPython, when the page was built, with the default case). Press <b>Run live</b> to re-run all cells in your browser
           (Pyodide) with the current sidebar inputs and match settings.</p>
@@ -298,7 +322,7 @@ svg .match{cursor:pointer}
           with <code>hen.py</code> embedded and an inputs cell to edit.</p>
       </section>
       <section id="sub-pysrc" class="ppanel" hidden>
-        <p>The complete reference implementation. Sections 2 and 5&ndash;7 have the same functions, in the same order, as the Rust file.</p>
+        <p>The complete reference implementation. Its Problem, Targets, Network, Loads and Topology sections have the same functions, in the same order, as the Rust file.</p>
         @@PY_SRC@@
       </section>
       <section id="sub-pytest" class="ppanel" hidden>
@@ -308,6 +332,8 @@ svg .match{cursor:pointer}
         @@PY_TEST@@
         @@PY_TEST_JS@@
       </section>
+      <p class="caption">The Rust panel presents the same calculation compiled to WebAssembly, which is what
+        makes the App&rsquo;s annealing search fast enough to run interactively.</p>
     </section>
 
     <!-- ============================== RUST ============================== -->
@@ -318,7 +344,7 @@ svg .match{cursor:pointer}
         <button data-tab="sub-rssrc">lib.rs (full source)</button>
         <button data-tab="sub-rstest">Tests</button>
       </nav>
-      <section id="sub-guide" class="rpanel"><div class="theory">@@RUST_GUIDE@@</div></section>
+      <section id="sub-guide" class="rpanel">@@RUST_TOC@@<div class="theory">@@RUST_GUIDE@@</div></section>
       <section id="sub-why" class="rpanel" hidden><div class="theory">@@WHY_FAST@@</div></section>
       <section id="sub-rssrc" class="rpanel" hidden>
         <p>The solver behind the grid diagram, step 3 and the optimizer, compiled to a @@WASM_KB@@&nbsp;kB WebAssembly module embedded in this page.</p>
@@ -328,6 +354,8 @@ svg .match{cursor:pointer}
         <p><code>cargo test --release</code>: PRNG against JavaScript, derivatives against finite differences, the H2C2 global optimum, annealing, composite curves.</p>
         @@RS_TEST@@
       </section>
+      <p class="caption">Two implementations of one calculation invite one question: do they agree? The
+        Rust vs Python panel answers it at your inputs.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
@@ -346,7 +374,8 @@ svg .match{cursor:pointer}
         runs the same K moves on one thread, and K moves in each of several workers. All three run in your browser.</p>
       <div class="controls"><button class="btn primary" id="race-go" disabled>Run the race (&asymp; 25 s)</button>
         <span class="status" id="race-status">Waiting for Python to load&hellip;</span></div>
-      <div class="progress"><div id="race-bar"></div></div>
+      <div><label for="race-bar">Race progress</label>
+      <progress id="race-bar" max="1" value="0" style="display:block;width:100%;max-width:520px;margin:.5rem 0"></progress></div>
       <div class="metrics" id="race-metrics" hidden>
         <div class="metric"><div class="m-label">Python (Pyodide)</div><div class="m-value" id="r-py">&ndash;</div><div class="m-sub" id="r-py-sub"></div></div>
         <div class="metric"><div class="m-label">Rust, 1 thread</div><div class="m-value" id="r-rs1">&ndash;</div><div class="m-sub" id="r-rs1-sub"></div></div>
@@ -368,6 +397,9 @@ svg .match{cursor:pointer}
 
     <!-- ============================== BENCHMARKS ============================== -->
     <section id="panel-bench" class="tpanel" hidden>
+      <p>The panels up to this one design one case at a time. This panel closes the comparison of key point 5 of
+        the Theory: the page&rsquo;s optimizer, run on the published Furman&ndash;Sahinidis benchmark problems, against the best
+        results in the literature.</p>
       @@BENCH_HTML@@
     </section>
   </div>

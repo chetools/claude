@@ -37,12 +37,13 @@ $$
 | Desktop GPU (GDDR6/6X) | 400–1000 GB/s | ~2000–5000 MLUPS |
 | Data-centre GPU (HBM) | 2000–3000 GB/s | ~10,000+ MLUPS |
 
-The *Performance* tab measures your machine and converts the result into an effective bandwidth.
+The table gives ceilings set by bandwidth alone. The *Performance* tab measures your machine and converts the result
+into an effective bandwidth; measured values fall below the ceilings, as the typical figures in that panel show.
 
 ### 4. The data stays on the GPU
 
-The populations, around 60 bytes × cells (about 30 MB for half a million cells), live in GPU memory for the whole
-session. Each frame, JavaScript only records "do N steps" and "draw". The image is coloured on the GPU straight from the
+The populations occupy around 60 bytes per cell of storage (about 30 MB for half a million cells) — storage, not the
+per-step traffic of §3 — and live in GPU memory for the whole session. Each frame, JavaScript only records "do N steps" and "draw". The image is coloured on the GPU straight from the
 simulation buffers, and only a few kilobytes of reduced statistics come back, about ten times a second. Copying the full
 field to JavaScript every frame would cost more than the computation itself.
 
@@ -50,7 +51,7 @@ field to JavaScript every frame would cost more than the computation itself.
 
 - **JavaScript (one core)** runs the same loops as the shader, one cell after another. It is compiled by the browser's
   JIT and is respectable, but it is one core against thousands.
-- **numpy** moves each array operation into compiled C, but every step makes about a hundred separate passes over
+- **numpy** moves each array operation into compiled C, but every step loops over the nine directions and makes dozens of separate passes over
   the arrays (`np.roll`, `np.where`, the equilibrium, …). Each pass writes a full-size temporary array to memory and reads it back, so the
   memory traffic is many times that of the fused GPU kernel. In the browser it also runs as single-threaded WebAssembly.
   numpy is the right tool for *explaining* the algorithm, and the wrong one for running it fast.
@@ -62,3 +63,7 @@ field to JavaScript every frame would cost more than the computation itself.
 - **Tiny problems**: launching a kernel costs a few microseconds. A 30-cell grid cannot fill a GPU.
 - **Double precision**: consumer GPUs run float64 at 1/32–1/64 of their float32 speed, and WebGPU has no `f64` at all.
   LBM works in float32 if the populations are stored as deviations from rest, as here.
+
+The two sub-tabs that follow hold the shader and driver sources themselves, so the mapping and the cost argument can
+be checked against the code that runs. Beyond this panel, the *GPU vs Python* panel puts the agreement of the two
+implementations to a direct test, and the *Performance* panel measures the bandwidth argument on this machine.

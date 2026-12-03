@@ -1,6 +1,7 @@
 ## Rust for Python readers
 
-The Rust solver (`solver/src/lib.rs`) is a line-by-line translation of sections 2 and 5–7 of `hen.py`. If you can read the
+The Rust solver (`solver/src/lib.rs`) is a line-by-line translation of the Problem, Targets, Network, Loads
+and Topology sections of `hen.py`. If you can read the
 Python, you can read the Rust with these few rules.
 
 | Python | Rust | note |

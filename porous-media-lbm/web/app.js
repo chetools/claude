@@ -38,7 +38,7 @@ function fmtE(x, d = 2) {
   return `${m}×10${String(parseInt(e, 10)).split('').map((c) => SUP[c]).join('')}`;
 }
 function showErr(msg) { const e = $('err'); e.hidden = !msg; e.textContent = msg || ''; }
-function setBar(id, f) { $(id).style.width = (100 * Math.max(0, Math.min(1, f))) + '%'; }
+function setBar(id, f) { const el = $(id); const v = Math.max(0, Math.min(1, f)); if ('value' in el) { el.value = v; } else { el.style.width = (100 * v) + '%'; } }
 function baseLayout(title, extra) {
   return Object.assign({title: {text: title, font: {size: 15}}, height: 380,
     margin: {l: 62, r: 24, t: 56, b: 50}, legend: {orientation: 'h', x: 0, y: -0.22},
