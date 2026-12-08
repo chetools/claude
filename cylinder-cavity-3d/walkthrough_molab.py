@@ -159,7 +159,7 @@ def _():
 
         Ew  = (1/Lz) int 1/2 w^2 dV            energy of the spanwise velocity
         E3d = (1/Lz) int 1/2 |u - <u>_z|^2 dV  energy of the departure from the z-average
-        Ekz = energy in each spanwise Fourier mode kz = 0 .. Nz/2 (wavelength Lz/kz), periodic only;
+        Ekz = energy in each spanwise Fourier mode m = 0 .. Nz/2 (wavelength Lz/m), periodic only;
               None for span = "walls" (not periodic in z).
 
         With a `fluid` mask all three are computed from the masked velocity (zero inside the body).
@@ -1332,7 +1332,8 @@ def _(USER_INPUTS, fv3d, lbm3d, np):
     print(f"grid {pl['N']} x {pl['N']} x Nz, h = {pl['h']:.5f}")
     print(f"nu = {pl['nu']:.3e}   spin Omega = {pl['Omega']:.2f} rad/time   orbit omega_o = {pl['omega_o']:.2f} rad/time")
     print(f"fastest body point U_max = {abs(pl['Us']) + abs(pl['omega_o']) * (pl['ro'] + pl['R']):.3f}")
-    print(f"FV : dt = {pf['dt']:.3e}   (advection limit {pf['dt']:.2e} is combined with diffusion limit)")
+    _dt_adv = 0.3 * pf['h'] / (abs(pf['Us']) + abs(pf['omega_o']) * (pf['ro'] + pf['R']))   # the advection limit alone, CFL*h/U_max with CFL = 0.3, the value fv3d.make_params uses
+    print(f"FV : dt = {pf['dt']:.3e}   (advection limit {_dt_adv:.2e} is combined with diffusion limit)")
     print(f"LBM: dt = {pl['dt']:.3e}   u_lb = {pl['u_lb']}  ->  lattice Mach number u_lb*sqrt(3) = {pl['u_lb'] * np.sqrt(3):.3f}")
     print(f"LBM: nu_lb = {pl['nu_lb']:.4f}   tau = {pl['tau']:.4f}   omega = 1/tau = {pl['omega']:.4f}   collision = {pl['collision']}")
     print(f"LBM needs {pf['dt'] / pl['dt']:.1f} times as many steps as FV for the same physical time")
@@ -1636,7 +1637,7 @@ def _(mo):
     and fractions $s$.
 
     The figure draws the links of every direction, projected onto the $x$-$y$ plane, near the body: the fluid node, the cut point
-    (on the exact circle, which is checked numerically), and colour by $s$. Short links have $s<\tfrac12$ (the wall
+    (on the exact circle), and colour by $s$. Short links have $s<\tfrac12$ (the wall
     is close to the fluid node), long ones $s\ge\tfrac12$; the next step treats the two cases differently.
     """)
     return
@@ -2503,8 +2504,8 @@ def _(mo):
     decay. In the 2D run both are exactly zero (a pure 2D flow has no $w$ and no $z$ variation), so there is nothing
     to plot for it.
 
-    **Spanwise modes.** $E_{kz}$ splits the energy over spanwise Fourier modes: $k_z=0$ is the $z$-average flow, the
-    2D part; $k_z=m$ has $m$ waves along the span (wavelength $L_z/m$). The seed contains modes $m=1\dots M$. By Parseval
+    **Spanwise modes.** $E_{k_z}(m)$ splits the energy over spanwise Fourier modes: mode $m=0$ is the $z$-average flow, the
+    2D part; mode $m$ has $m$ waves along the span (wavelength $L_z/m$, wavenumber $k_z=2\pi m/L_z$). The seed contains modes $m=1\dots M$. By Parseval
     their sum is the total kinetic energy; `Ekz` is only defined for periodic $z$.
 
     The plot shows the numbers the solver produced at the end of the run; no growth rate or criterion is fitted
@@ -2521,7 +2522,7 @@ def _(U_end, diagnostics, fluid_end, hist_run, make_fig, mo, np, p_run):
     print(f"2D run: max Ew = {hist_run['2D']['Ew'].max():.1e}, max E3d = {hist_run['2D']['E3d'].max():.1e}")
     Ekz_end = diagnostics.spanwise_energy(U_end["3D"], p_run["3D"]["h"], p_run["3D"]["Lz"], p_run["3D"]["span"], fluid_end["3D"])["Ekz"]
     if Ekz_end is not None:
-        print("energy per spanwise mode at the end: kz=0:", f"{Ekz_end[0]:.5f}", "  kz>=1:", np.array2string(Ekz_end[1:], precision=2))
+        print("energy per spanwise mode at the end: m=0:", f"{Ekz_end[0]:.5f}", "  m>=1:", np.array2string(Ekz_end[1:], precision=2))
         print(f"sum of modes {Ekz_end.sum():.8f}  vs  kinetic energy {hist_run['3D']['E'][-1]:.8f}")
     else:
         print("span = walls: not periodic in z, so no spanwise Fourier modes (Ekz is None)")
@@ -2530,7 +2531,7 @@ def _(U_end, diagnostics, fluid_end, hist_run, make_fig, mo, np, p_run):
             dict(type="scatter", x=_h3["t"], y=_h3["E3d"], name="E3d (departure from z-average)")],
            title="3D run: energy of the three-dimensional part", xaxis=dict(title="time"), yaxis=dict(title="energy per unit span", type="log"))
     _fig2 = make_fig([dict(type="bar", x=list(range(1, len(Ekz_end))), y=Ekz_end[1:], name="Ekz")] if Ekz_end is not None else [],
-           title="3D run, end of run: energy in spanwise mode kz (kz = 0 omitted)", xaxis=dict(title="kz", dtick=1), yaxis=dict(title="E_kz", type="log"))
+           title="3D run, end of run: energy in spanwise mode m (m = 0 omitted)", xaxis=dict(title="m", dtick=1), yaxis=dict(title="E_kz", type="log"))
     mo.vstack([_fig1, _fig2])
     return (Ekz_end,)
 
@@ -2642,9 +2643,11 @@ def _(mo):
     2. a 2D FFT in $(x,y)$ and the energy $\tfrac12|\hat{\mathbf u}|^2$ of every Fourier mode;
     3. binning of the modes in shells of $|k|=\sqrt{k_x^2+k_y^2}$ rounded to an integer;
 
-    and averages over the planes. The result is divided by the mean of the squared window so a statistically
-    uniform field keeps its energy. The windowed total is not the energy of the field, because the window weights the centre of the box more than
-    the edges; the printout compares the two for this flow. The cells inside the cylinder are set to zero
+    and averages over the planes. Before the averaging, each plane's spectrum is multiplied by one number so
+    that its sum equals that plane's true kinetic energy, $\tfrac12\int|\mathbf u|^2\,dA$ over the fluid cells:
+    the window decides only how the plane's energy is shared among the shells, not how much energy there is
+    (Theory section 8.2). The sum of $E_k$ is therefore the fluid energy per unit span, and the printout
+    compares the two for this flow; they agree to round-off. The cells inside the cylinder are set to zero
     before windowing (`fluid` mask), so only the fluid is counted.
     """)
     return
@@ -2656,7 +2659,7 @@ def _(U_end, diagnostics, fluid_end, make_fig, p_run):
     for _k2 in spec:
         _Eh = diagnostics.energy(U_end[_k2], p_run[_k2]["h"], p_run[_k2]["Lz"], fluid_end[_k2])
         print(f"{_k2}: sum of E_k = {spec[_k2][1].sum():.5f},  fluid energy per unit span = {_Eh:.5f}   "
-              f"(windowed total / energy = {spec[_k2][1].sum() / _Eh:.3f})")
+              f"(sum of E_k / energy = {spec[_k2][1].sum() / _Eh:.3f})")
 
     _fig1 = make_fig([dict(type="scatter", mode="lines+markers", x=spec[k][0][1:], y=spec[k][1][1:], name=k) for k in ("2D", "3D")],
            title="Horizontal energy spectrum at the end of the run (k >= 1)", xaxis=dict(title="k (units of 2 pi / L)", type="log"),
