@@ -1539,8 +1539,7 @@ def _(mo):
     mo.md(r"""
     ## Step 2: Exchanger cost and the material of construction
 
-    Both fluids touch the tubes, so the tube material must suit both; the shell only touches the
-    shell-side fluid. `material_pairs` lists the shell/tube pairs of Seider et al. that fit, and
+    The tube and shell material rules are stated in Theory §1. `material_pairs` lists the shell/tube pairs of Seider et al. that fit, and
     `cheapest_pair` picks the pair with the lowest cost at a reference area of 100 m². An HF stream (Monel only) and seawater (titanium or brass)
     share no tube material, so that pair cannot be matched at all. Areas are carried in m² through the model;
     the cost function converts the area to ft² where its correlation requires it, so the 100 m² reference area
@@ -1584,8 +1583,9 @@ def _(mo):
     - **cooling water**: pump and fan electricity plus make-up water and chemicals;
     - **refrigeration**: electricity $/\,\text{COP}$, with COP a fraction of the Carnot value.
 
-    One kW over a year of $H$ operating hours is $3600H/10^6$ GJ. A carbon price adds
-    $c_{\text{CO}_2}\times$ (emission factor) to the fuel and electricity prices.
+    One kW over a year of $H$ operating hours is $3600H/10^6$ GJ. A carbon price $c_{\text{CO}_2}$ [\$/t CO$_2$] adds
+    $c_{\text{CO}_2}\times$ (emission factor) to the fuel and electricity prices, with the emission factor in
+    t CO$_2$ per unit of fuel or electricity, so the product is a price per unit of fuel or electricity.
     """)
     return
 
@@ -1632,11 +1632,10 @@ def _(mo):
     mo.md(r"""
     ## Step 5: Targets: problem table and composite curves
 
-    Shift the cold temperatures up by EMAT and cut the range into intervals at every supply and target
-    temperature. In each interval the hot streams release $\sum F\,\Delta T$ and the cold streams need
-    $\sum F\,\Delta T$; cascading the surplus downwards (`problem_table`) gives the smallest hot utility
-    $Q_{H,\min}$ that keeps every flow non-negative. The pinch is where the cascade touches zero.
-    This ignores forbidden matches; the LP of the next step does not.
+    Theory §4 defines the temperature intervals, the cascade flow and the pinch; `problem_table` computes
+    them for the current case. The figure plots the composite curves of §4 (temperature against cumulative
+    enthalpy, the cold curve shifted by $Q_{C,\min}$ so the curves touch at the pinch). This ignores forbidden
+    matches; the LP of the next step does not.
     """)
     return
 
@@ -1667,12 +1666,9 @@ def _(mo):
     mo.md(r"""
     ## Step 6: Step 1 of the sequential method: LP utility targets with forbidden matches
 
-    The **expanded transshipment model** (Papoulias & Grossmann 1983) keeps track of *who* gives heat to
-    *whom*: $q_{ijk}$ is heat from hot $i$ to cold $j$ in interval $k$, and $R_{ik}$ is heat hot $i$ carries
-    down to the next interval. For every hot $i$ and interval $k$, and every cold $j$:
-    $$R_{ik} - R_{i,k-1} + \sum_j q_{ijk} = Q^H_{ik},\qquad \sum_i q_{ijk} = Q^C_{jk}.$$
-    A forbidden match simply has no $q_{ijk}$. Minimising $\sum_u c_u Q_u$ over the utility loads gives
-    the utility target **with** the restrictions; without them it equals the problem table.
+    The **expanded transshipment model** of Theory §4 (Papoulias & Grossmann 1983) is solved here by
+    `lp_targets`: a forbidden match has no $q_{ijk}$ variable, so minimising $\sum_u c_u Q_u$ over the utility
+    loads gives the utility target **with** the restrictions; without them it equals the problem table.
     """)
     return
 
@@ -1692,11 +1688,12 @@ def _(mo):
     mo.md(r"""
     ## Step 7: Step 2: MILP for the fewest matches
 
-    With the utility loads fixed at their targets, binaries $y_{ij}$ (the $y_{ab}$ of Theory §5, with the
-    utilities counted as streams) say whether hot $i$ and cold $j$
-    exchange any heat, and $\sum_k q_{ijk} \le U_{ij}\,y_{ij}$ with $U_{ij} = \min(Q_i, Q_j)$.
+    Theory §5 states the model; here binaries $y_{ij}$ (the $y_{ab}$ of §5, with the utilities counted as
+    streams) say whether hot $i$ and cold $j$ exchange any heat, linked to the loads by
+    $\sum_k q_{ijk} \le B_{ij}\,y_{ij}$, where $B_{ij} = \min(Q_i, Q_j)$ [kW] is the heat bound (the $U_{ab}$ of
+    §5; $B$ is used here so the bound is not confused with the overall coefficient $U$).
     Minimising $\sum w_{ij} y_{ij}$ ($w=1$: count the units) gives the minimum number of matches and
-    their loads (`milp_matches`, HiGHS through scipy). Utilities count as streams here.
+    their loads (`milp_matches`, HiGHS through scipy).
     """)
     return
 
@@ -1717,13 +1714,14 @@ def _(mo):
     mo.md(r"""
     ## Step 8: The stage-wise network: temperatures, areas and TAC
 
-    The network model is the stage-wise superstructure of Yee & Grossmann (1990) with **isothermal
-    mixing**: in stage $k$ a stream may be split over several exchangers, and all branches leave at the
-    stage temperature. With loads $q$ the temperatures follow from energy balances,
-    $$t_{i,k+1} = t_{i,k} - \frac{\sum_j q_{ijk}}{F_i},\qquad t_{j,k} = t_{j,k+1} + \frac{\sum_i q_{ijk}}{F_j},$$
-    the utilities take what is left at the stream ends, and each exchanger needs
-    $A = q/(U\,\Delta T_\text{lm})$ with both approach temperatures $\ge$ EMAT.
-    TAC = annualised capital of every unit + utility cost.
+    The network model is the stage-wise superstructure of Theory §6 (Yee & Grossmann 1990, isothermal
+    mixing as defined there). `network_from_matches` gives each MILP process match its own stage, ordered by
+    the heat-weighted mean temperature of its exchange, and each stream the utility the MILP used.
+    The output line below reports the MILP loads placed in that arrangement as **infeasible**: the MILP loads
+    are interval loads, and placed one match per stage they can drive an end approach below EMAT (or a utility
+    load below zero), so `evaluate` returns no TAC for them (shown as –). That is expected, not a failure of
+    the MILP: Step 10's load optimisation starts from these loads only after rescaling them into feasibility
+    (Theory §7).
     """)
     return
 
@@ -1744,8 +1742,10 @@ def _(mo):
 
     The NLP needs $\partial\,\text{TAC}/\partial q$. Every load changes the temperatures downstream of
     it, so `evaluate` collects the sensitivities to every stage temperature first and `_backprop` sends
-    them back through the temperature recurrences in reverse order (an adjoint). Here it is compared
-    with central differences.
+    them back through the temperature recurrences in reverse order (an adjoint, i.e. reverse-mode
+    differentiation: one reverse pass gives the sensitivity to every load, which is what the agreement
+    below proves — the adjoint gradient and a direct finite-difference gradient coincide). Here it is
+    compared with central differences.
     """)
     return
 
@@ -1774,9 +1774,13 @@ def _(mo):
     where $s$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
     *linear* in $q$), and $r_s$ is the utility load of a stream whose utility is switched off, divided by
     that stream's duty — the normalised form of Theory §7.
-    $\tau$ falls from $10^{-3}$ to $10^{-9}$ and $\mu$ rises; each level is an L-BFGS run whose steps never
-    leave the region where every slack is positive. `improve_placement` then tries moving single matches
-    to other stages and switching utilities.
+    $\tau$ falls from $10^{-3}$ to $10^{-9}$ and $\mu$ rises from $10$ to $10^7$, in the seven paired levels
+    of Theory §7; each level is an L-BFGS run (the limited-memory quasi-Newton method of §7, memory 8, with
+    the Armijo backtracking line search of §7) whose steps never leave the region where every slack is
+    positive. The start is the MILP load vector of Step 8: `optimize_loads` first passes it through
+    `feasible_start`, which rescales the loads by the largest common factor that makes every slack positive
+    (Theory §7), so the infeasibility reported in Step 8 is removed before the first level runs.
+    `improve_placement` then tries moving single matches to other stages and switching utilities.
     """)
     return
 
@@ -1801,9 +1805,10 @@ def _(mo):
 
     `anneal` searches the superstructure itself: each move adds a match, removes one, moves one to another
     stage, or changes a utility. Every candidate gets its own optimal loads (previous step, warm-started),
-    and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ while $T$ falls geometrically,
-    where $\Delta$ is the change in the annealing objective of Theory §9 — TAC plus the missed-target penalty,
-    not TAC alone.
+    and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ of Theory §9, where $\Delta$ [\$/yr]
+    is the change in the annealing objective — TAC plus the missed-target penalty of §9, not TAC alone — and
+    $T$ [\$/yr] is the annealing temperature, which falls geometrically; §9 states why worsening moves are
+    accepted at all (escape from local optima) and why the search freezes as $T$ falls.
     Forbidden and material-incompatible pairs are never proposed. A short run in Python; the page runs
     long ones in Rust, several chains in parallel.
     """)
