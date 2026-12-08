@@ -23,15 +23,21 @@ def _(mo):
     # Packed-bed reactor: hot spots and runaway, step by step
 
     Editable companion to the [interactive page](https://chetools.github.io/claude/packed-bed-runaway/). Each step explains one piece of the
-    2D pseudo-homogeneous model and of its solution by the method of lines, runs it, and shows the
-    result. The same code is shown, with the same explanations, in the page's *Python (step by step)* tab.
+    2D pseudo-homogeneous model and of its solution by the method of lines — the radial direction
+    discretized into finite volumes, leaving a system of ordinary differential equations in the
+    axial direction — runs it, and shows the result. The page's *Python (step by step)* tab carries
+    the same explanations; there, each step refers to the section of the *pbr.py (full source)*
+    listing that holds its code, which is the single home of the code on the page.
 
     **To run:** once the notebook has loaded, run all cells (command palette → "Re-run all cells", or the
     run button). **To experiment:** edit a value in the `USER_INPUTS` cell below and re-run; every cell
     that depends on it recomputes.
 
-    The reference module `pbr` (finite-volume grid, rate law, right-hand side, Jacobian, Rosenbrock
-    integrator, scipy BDF check, finite-difference sensitivities) is embedded in the next cell. A
+    The reference module `pbr` (finite-volume grid, rate law, right-hand side, Jacobian, the
+    Rosenbrock integrator — the one-step implicit Runge–Kutta method of Theory §6 — a check with
+    scipy's BDF method — a variable-order multistep integrator, a different method family — and
+    sensitivities by finite differences, that is, derivatives estimated from extra solves at
+    perturbed inputs) is embedded in the next cell. A
     syntax-highlighted listing is in the page's *pbr.py (full source)* tab.
     """)
     return
@@ -55,18 +61,23 @@ def _():
     Every function has a twin of the same name in the Rust solver (solver/src/lib.rs);
     this file is the readable reference that the fast Rust code is checked against.
 
-    Symbols (dimensional, SI unless noted)
+    Symbols (dimensional; units as shown -- SI except pressures, which use
+    atm, the unit of Froment's source data)
     ---------------------------------------
         T_in    inlet temperature [K]  (also the reference temperature T0)
-        T_c     coolant / wall temperature [K]
+        T_c     coolant temperature [K]
         p0      inlet partial pressure of the reactant (o-xylene) [atm]
         d_t, R  tube diameter and radius [m];  L  bed length [m]
-        G       superficial mass flux [kg/m2/s]; u = G/rho_g superficial velocity [m/s]
+        G       superficial mass flux [kg/m2/s]  (the page sidebar enters G in
+                kg/(m2 h); divide by 3600 to get kg/(m2 s));
+                u = G/rho_g superficial velocity [m/s]
         lam     effective radial thermal conductivity lambda_er [W/m/K]
         alpha_w wall heat-transfer coefficient [W/m2/K]
         D_er    effective radial mass dispersivity [m2/s]
-        E_R     activation temperature E/R [K];  lnA  ln of the pre-exponential factor
-        dH      heat of reaction, -dH > 0 for exothermic [J/kmol]
+        E_R     activation temperature E/R_g [K];  lnA  ln of the pre-exponential factor
+        dH      stored heat-of-reaction magnitude: the code stores dH > 0 for an
+                exothermic reaction, i.e. dH = -Delta H of the Theory, where
+                Delta H < 0 is the (signed) heat of reaction [J/kmol]
         rho_B   catalyst bulk density [kg/m3];  cp  gas heat capacity [J/kg/K]
         M_m     mean molar mass of the gas [kg/kmol];  p_O2  oxygen partial pressure [atm]
 
@@ -74,9 +85,37 @@ def _():
     ----------------------------------------------------------------------------------
         dx/dxi     = a_m Lap(x)     + Da r(x, theta)
         dtheta/dxi = a_h Lap(theta) + S Da r(x, theta)
-        r = (1 - x) exp(theta / (1 + theta/gamma)),   Lap(u) = (1/rho) d/drho (rho du/drho)
+        with the dimensionless rate r(x, theta) as defined in rate() below (section 3),
+        and Lap(u) = (1/rho) d/drho (rho du/drho).
         rho = 0: symmetry;  rho = 1: dx/drho = 0, dtheta/drho = -Bi (theta - theta_w)
         1D model: one radial cell, wall flux replaced by  -St (theta - theta_w).
+
+    Dimensionless groups (all dimensionless)
+    ----------------------------------------
+        gamma   = E/(R_g T0): temperature sensitivity of the rate.
+        S       = gamma dT_ad / T0: adiabatic temperature rise on the theta scale;
+                  the only group containing p0.
+        Da      = Damkohler number: reaction speed at the inlet relative to
+                  convective throughput.
+        a_m     = radial mass dispersion relative to axial convection.
+        a_h     = radial heat conduction relative to axial convection.
+        Bi      = Biot number: bed conduction resistance relative to wall
+                  resistance, alpha_w R / lambda_er.
+        St      = Stanton number of the 1D model: wall heat removal over the bed
+                  length relative to convected enthalpy, 2 U L / (R G cp).
+        theta_w = coolant temperature on the theta scale, gamma (T_c - T0)/T0.
+
+    Methods named in this module
+    ----------------------------
+        Method of lines: the radial direction is discretized (finite volumes),
+        leaving a system of ordinary differential equations in xi, which is then
+        integrated as an initial-value problem.
+        Rosenbrock 2(3): the one-step implicit Runge-Kutta integrator of
+        section 4 (linearized once per step; Shampine & Reichelt's ode23s).
+        BDF: scipy's variable-order multistep backward-differentiation method,
+        used only as an independent check (section 4, integrate_bdf).
+        Finite-difference sensitivities: derivatives estimated from extra solves
+        at perturbed inputs (section 5, sensitivity_fd).
 
     Array-shape convention: the state vector y has shape (2N,), interleaved as
     [x_0, th_0, x_1, th_1, ...]; y[0::2] is conversion and y[1::2] is theta in
@@ -124,7 +163,7 @@ def _():
         """Dimensional inputs (dict) -> (dict of dimensionless groups, T0).
 
         Physical meaning of each group:
-          gamma   = E/(R T0): how steeply the rate rises with temperature.
+          gamma   = E/(R_g T0): how steeply the rate rises with temperature.
           S       = gamma dT_ad / T0: adiabatic temperature rise on the theta scale.
           Da      = reaction rate at the inlet / convective throughput.
           a_m,a_h = radial dispersion of mass / heat relative to axial convection,
@@ -483,7 +522,7 @@ def _():
     # Edit a value and re-run: every downstream cell recomputes.
     USER_INPUTS = dict(
         T_in=625.0,  # inlet temperature [K]
-        T_c=625.0,  # coolant (wall) temperature [K]
+        T_c=625.0,  # coolant temperature [K]
         p0=0.011,  # feed o-xylene partial pressure [atm]
         d_t=0.0254,  # tube diameter [m]
         L=3.0,  # bed length [m]
@@ -491,7 +530,7 @@ def _():
         lam=0.778688888888889,  # effective radial conductivity lambda_er [W/(m K)]
         alpha_w=180.14444444444445,  # wall heat-transfer coefficient [W/(m2 K)]
         D_er=0.0006785580488066884,  # effective radial dispersivity [m2/s]
-        E_R=13636.0,  # activation temperature E/R [K]
+        E_R=13636.0,  # activation temperature E/R_g [K]
         lnA=19.837,  # ln of the pre-exponential factor (k in kmol/(kg_cat h atm2))
         dH=1284488000.0,  # heat of reaction -dH [J/kmol]
         rho_B=1300.0,  # catalyst bulk density [kg/m3]
@@ -512,10 +551,16 @@ def _(mo):
     names to SI values. In the live run, `USER_INPUTS` holds the values from the sidebar; at build time it is empty.
 
     `groups_from_dimensional` condenses the 17 inputs into the 8 numbers the equations actually
-    depend on (Theory §3). Three of them tell most of the story:
-    - **$S$** is the heat the feed can release, measured in units of $RT_0^2/E$ (about 29 K here).
-    - **$Da$** is how fast the reaction runs at the inlet compared with the flow through the bed.
-    - **$St$** is how strongly the wall removes heat over the bed length (1D model).
+    depend on (Theory §3). Three of them carry the hot-spot behaviour:
+    - **$S$** (dimensionless) is the heat-of-reaction coefficient $S = \gamma\,\Delta T_{ad}/T_0$,
+      where $T_0$ is the inlet (reference) temperature in kelvin (K), $\Delta T_{ad}$ is the
+      adiabatic temperature rise in kelvin (K), and $\gamma = (E/R_g)/T_0$ with $E/R_g$ the
+      activation temperature in kelvin (K) — the activation energy $E$ divided by the gas
+      constant $R_g$. One unit of the dimensionless temperature $\theta$ is $T_0/\gamma =
+      R_gT_0^2/E$, about 29 K here, so $S$ is the adiabatic rise measured in units of that
+      29 K step.
+    - **$Da$** (dimensionless) is how fast the reaction runs at the inlet compared with the flow through the bed.
+    - **$St$** (dimensionless) is how strongly the wall removes heat over the bed length (1D model).
     """)
     return
 
@@ -596,8 +641,9 @@ def _(mo):
 
     Each unit of $\theta$ (about 29 K) multiplies the rate by roughly $e$. Unchecked, that
     positive feedback (hotter means faster, which means hotter still) is what turns a hot spot into runaway. With
-    finite $\gamma$ the growth is slightly sub-exponential, which is why real runaway is a little
-    milder than the $\gamma\to\infty$ textbook picture.
+    finite $\gamma$ the growth is slightly sub-exponential: at $\theta = 6$ the multiplier is
+    $\exp(6/(1+6/\gamma)) \approx 110$ at the base-case $\gamma$, against $e^6 \approx 403$ in
+    the $\gamma\to\infty$ textbook picture.
     """)
     return
 
@@ -799,7 +845,17 @@ def _(mo):
 
     Agreement with *our own* Rosenbrock code only proves the code does what we wrote. For an
     independent check we hand the same `rhs` and Jacobian to `scipy.integrate.solve_ivp` with
-    `method="BDF"`. That is a variable-order multistep method with different error control.
+    `method="BDF"`. BDF (backward differentiation formula) is a variable-order multistep
+    method: each new value is formed from several previous steps, not from the current point
+    alone as in the one-step Rosenbrock method, and its error control is different. Agreement
+    between a one-step method and a multistep method is therefore independent confirmation of
+    the integration, not a re-run of the same scheme.
+
+    The outlet conversion printed below is the **cup-mixing conversion**: the area average
+    of the outlet conversion over the tube cross-section, $2\int_0^1 x\,\rho\,d\rho$ with
+    $\rho = r/R$ the dimensionless radius — the conversion of the stream after the outlet
+    flows mix. With the uniform (plug-flow) velocity of this model the area weights are the
+    mixing weights.
 
     Agreement at tight tolerances confirms the time integration. The model and the spatial
     discretization are shared, and are checked separately (Bessel series and grid order in
