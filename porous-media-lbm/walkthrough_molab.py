@@ -83,12 +83,9 @@ def _():
     def trt_rates(tau, magic=3 / 16):
         """TRT rates (omega_plus, omega_minus) for the flow.
 
-        omega_plus = 1/tau sets the viscosity nu = cs2 (tau - 1/2).  omega_minus is
-        chosen from the 'magic' parameter Lambda = (1/w+ - 1/2)(1/w- - 1/2).  For a
-        fixed Lambda the steady solution does not depend on tau, so neither does the
-        permeability; Lambda = 3/16 also puts the bounce-back wall exactly halfway
-        between nodes (exact plane Poiseuille flow).
-        magic=None gives BGK (omega_minus = omega_plus).
+        omega_plus = 1/tau sets the viscosity; omega_minus follows from the
+        'magic' parameter Lambda (Theory section 5 of the page).  magic=None
+        gives BGK (omega_minus = omega_plus).
         """
         wp = 1.0 / tau
         if magic is None:
@@ -474,12 +471,10 @@ def _():
     def rtd_moments(t, C, pulse=0.0, tail=True):
         """Normalised E(t), mean and variance of a detector signal.
 
-        Stagnant pockets give long, roughly exponential tails, and the variance is
-        very sensitive to them.  With tail=True the signal beyond the last sample is
-        extended analytically as C_T exp(-(t - T)/lam), lam from tail_fit.
-        A square input pulse of width `pulse` adds pulse/2 to the mean and
-        pulse^2/12 to the variance; both are removed, giving the response to a
-        delta input."""
+        With tail=True the signal beyond the last sample is extended
+        analytically as an exponential; a square input pulse of width `pulse`
+        is corrected for.  Both treatments are derived in Theory section 9 of
+        the page."""
         trap = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
         t = np.asarray(t, dtype=float)
         C = np.clip(np.asarray(C, dtype=float), 0.0, None)
@@ -498,10 +493,9 @@ def _():
     def fit_dispersion(mean1, var1, mean2, var2, dx):
         """Two-detector (moment difference) analysis of the axial dispersion model.
 
-        Between two planes inside the bed the dispersion model gives exactly
-        d(var)/d(mean)^2 = 2/Pe with Pe = u L / D_L, independent of the boundary
-        conditions at the ends.  Returns dict with the mean interstitial velocity,
-        Peclet number, D_L and the equivalent number of tanks in series."""
+        Returns dict with the mean interstitial velocity, the two-detector
+        Peclet number, D_L and the equivalent number of tanks in series
+        (Theory section 9 of the page)."""
         dt, dv = mean2 - mean1, var2 - var1
         u = dx / dt
         Pe = 2.0 * dt * dt / dv
@@ -574,7 +568,7 @@ def _(mo):
     - The relaxation time $\tau$ sets the lattice viscosity $\nu = c_s^2(\tau - \tfrac12)$ with $c_s^2 = 1/3$.
 
     The breakdown runs on a coarse grid ($D = 10$) so that every step finishes in seconds in plain numpy. The
-    App tab runs the same algorithm on the GPU, typically at $D = 24$ and up to millions of cells.
+    App panel runs the same algorithm on the GPU, typically at $D = 24$ and up to millions of cells.
     `USER_INPUTS` holds the sidebar values in a live run and is empty at build time.
     """)
     return
@@ -642,8 +636,9 @@ def _(mo):
     equilibrium as Theory §3, written with $c_s$ kept symbolic.
 
     Its zeroth and first moments return the density and momentum it was built from. Its second moment is the
-    inviscid momentum flux $p\,\delta_{\alpha\beta} + \rho u_\alpha u_\beta$ with pressure $p = \rho c_s^2$. The
-    lattice gas is therefore an ideal gas with sound speed $c_s$. Keeping $|\mathbf u| \ll c_s \approx 0.58$
+    momentum flux. For an inviscid (Euler) fluid the momentum flux has the form
+    $p\,\delta_{\alpha\beta} + \rho u_\alpha u_\beta$; matching the lattice's second moment to that form term by term
+    gives the pressure $p = \rho c_s^2$. The lattice gas is therefore an ideal gas with sound speed $c_s$. Keeping $|\mathbf u| \ll c_s \approx 0.58$
     (low Mach number) is what makes it behave as an incompressible liquid.
     """)
     return
@@ -742,7 +737,7 @@ def _(mo):
     ## Step 6: Collision: two relaxation times and a body force
 
     The **collision** relaxes the populations towards equilibrium. In the simplest (BGK) model all relax at
-    one rate $\omega = 1/\tau$. The two-relaxation-time (**TRT**) model splits each pair of opposite populations
+    one rate, $1/\tau$ — the rate $\omega^+$ of Theory §5, with $\omega^- = \omega^+$ in this model. The two-relaxation-time (**TRT**) model splits each pair of opposite populations
     into a symmetric and an antisymmetric part, $f_i^\pm = (f_i \pm f_{\bar\imath})/2$, and relaxes them
     at separate rates:
 
@@ -750,9 +745,8 @@ def _(mo):
      + \left(1-\tfrac{\omega^+}{2}\right)S_i^+ + \left(1-\tfrac{\omega^-}{2}\right)S_i^-.$$
 
     - $\omega^+ = 1/\tau$ sets the viscosity.
-    - $\omega^-$ follows from the "magic" combination $\Lambda = (1/\omega^+-\frac12)(1/\omega^--\frac12)$. At fixed $\Lambda$
-      the steady flow does not depend on $\nu$. $\Lambda = 3/16$ also puts the bounce-back wall exactly halfway
-      between nodes (Theory §5).
+    - $\omega^-$ follows from the "magic" combination $\Lambda = (1/\omega^+-\frac12)(1/\omega^--\frac12)$.
+      $\Lambda = 3/16$ also puts the bounce-back wall exactly halfway between nodes (Theory §5).
 
     The flow is driven by a uniform **body force** $g$ per unit volume. It plays the role of the pressure
     gradient $-\mathrm dp/\mathrm dx$, so the domain can be periodic in $x$. Guo's scheme adds it through the
@@ -788,7 +782,7 @@ def _(mo):
     ## Step 7: Validation: plane Poiseuille flow, BGK vs TRT
 
     Before trusting the solver with a packed bed, test it where the answer is known. A channel bounded by two
-    walls (rows 0 and $n_y-1$) and driven by $g$ has the parabolic profile
+    walls (rows 0 and $n_y - 1$, where $n_y$ is the channel height in cells — `_ny` in the code) and driven by $g$ has the parabolic profile
 
     $$u(y) = \frac{g}{2\nu}\,(y - y_0)(y_1 - y),$$
 
@@ -972,7 +966,8 @@ def _(mo):
     where $\Delta\ell$ is the separation of the two detector planes (not the lattice spacing $\Delta x$ of step 1),
     independent of what happens at the inlet and outlet. The **tanks-in-series** model with
     $N = \Delta\bar t^{\,2}/\Delta\sigma^2$ has the same variance. The plot compares the measured
-    $E(\theta)$ at the second detector with both models, in dimensionless time $\theta = t/\bar t$.
+    $E(\theta)$ at the second detector with both models, in dimensionless time $\theta = t/\bar t$. The two models
+    are the standard RTD models of Levenspiel and of Fogler (References).
     """)
     return
 
@@ -1010,11 +1005,14 @@ def _(mo):
     liquid of kinematic viscosity $\nu$ (water: $10^{-6}$ m²/s):
     - **Permeability.** $k = (k/d^2)\,d_p^2$.
     - **Pressure gradient.** The pressure gradient for a superficial velocity $U_s$ is $\mu U_s/k$ while flow is creeping.
-    - **Time.** One lattice step corresponds to $\Delta t = \nu_{\text{lattice}}\,\Delta x^2/\nu$.
-      The "viscous" matching is exact for creeping flow, where only $Re$ and $Pe$ matter, not the absolute speed.
+    - **Time.** One lattice step corresponds to $\Delta t = \nu_{\text{lat}}\,\Delta x^2/\nu$, where
+      $\nu_{\text{lat}}$ is the kinematic viscosity in lattice units (Theory §6) and $\nu$ is the physical kinematic
+      viscosity (units m²/s).
+      The "viscous" matching is exact for creeping flow, where only $Re_p$ and $Pe_m$ — the particle Reynolds number
+      and the molecular Péclet number of Theory §6 — matter, not the absolute speed.
 
     At higher Reynolds numbers inertia adds Ergun's quadratic (Burke–Plummer) term, $1.75\,\rho U^2(1-\varepsilon)/(\varepsilon^3 d)$
-    for spheres. The App tab's *Permeability* view sweeps $Re$ on the GPU to show that departure from Darcy's law.
+    for spheres. The App panel's *Permeability & Ergun* view sweeps $Re$ on the GPU to show that departure from Darcy's law.
 
     The calculation is now complete in Python. The panels that follow leave the calculation itself: the *WebGPU* panel
     shows the same algorithm as GPU kernels, *GPU vs Python* checks the two implementations against each other, and
