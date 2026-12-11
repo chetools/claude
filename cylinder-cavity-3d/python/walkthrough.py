@@ -69,7 +69,7 @@ pf = fv3d.make_params(Nz=NZ_SLAB, seed=inp["seed"], **common)
 
 print(f"grid {pl['N']} x {pl['N']} x Nz, h = {pl['h']:.5f}")
 print(f"nu = {pl['nu']:.3e}   spin Omega = {pl['Omega']:.2f} rad/time   orbit omega_o = {pl['omega_o']:.2f} rad/time")
-print(f"fastest body point U_max = {abs(pl['Us']) + abs(pl['omega_o']) * (pl['ro'] + pl['R']):.3f}")
+print(f"fastest body point U_max = {abs(pl['Us']) + abs(pl['Uo']):.3f}")
 print(f"FV : dt = {pf['dt']:.3e}   (advection limit {pf['dt']:.2e} is combined with diffusion limit)")
 print(f"LBM: dt = {pl['dt']:.3e}   u_lb = {pl['u_lb']}  ->  lattice Mach number u_lb*sqrt(3) = {pl['u_lb'] * np.sqrt(3):.3f}")
 print(f"LBM: nu_lb = {pl['nu_lb']:.4f}   tau = {pl['tau']:.4f}   omega = 1/tau = {pl['omega']:.4f}   collision = {pl['collision']}")
@@ -87,7 +87,7 @@ neighbours, or to one of the 12 edge neighbours (this is the **D3Q19** set: 3 di
 After one time step a population has moved exactly one node along its own direction, which is why the scheme
 is so simple to code and so easy to run in parallel.
 
-Each direction carries a **weight** $w_q$: $1/3$ for the rest population, $1/18$ for the 6 face directions,
+Each direction has a **weight** $w_q$: $1/3$ for the rest population, $1/18$ for the 6 face directions,
 $1/36$ for the 12 edge directions. The weights are chosen so that sums over the 19 directions behave as if the
 velocities were spread isotropically (the same in every direction), up to the order the physics needs:
 
@@ -480,7 +480,7 @@ print(f"max |bounced population - f_eq(uniform flow)| over all cut links = {_err
 print(f"size of the moving-wall term g (largest |6 w c.u_w|) = {_miss:.1e}, population scale w_q = 1/18 .. 1/36")
 _vel = body_b["velocity"](body_b["cx"] + body_b["R"], body_b["cy"])
 print(f"body velocity at the surface point on the +x side of the centre: ({_vel[0]:.4f}, {_vel[1]:.4f}) cells/step;"
-      f" the fastest body point moves Umax dt/h = {(abs(pl['Us']) + abs(pl['omega_o']) * (pl['ro'] + pl['R'])) * pl['dt'] / pl['h']:.4f} cells/step (= u_lb)")
+      f" the fastest body point moves Umax dt/h = {(abs(pl['Us']) + abs(pl['Uo'])) * pl['dt'] / pl['h']:.4f} cells/step (= u_lb)")
 '''),
 
 # =====================================================================================================
@@ -516,8 +516,9 @@ _valid = ~solid_old & ~solid_r
 _acc, _cnt = 0.0, 0
 for _dj in (-1, 0, 1):
     for _di in (-1, 0, 1):
-        if (_dj, _di) != (0, 0) and _valid[(_jj[0] + _dj) % Nl, (_ii[0] + _di) % Nl]:
-            _acc += lbm3d.macroscopic(s_lbm10["f"][:, :, (_jj[0] + _dj) % Nl, (_ii[0] + _di) % Nl])[0][0]; _cnt += 1
+        _jn, _in = _jj[0] + _dj, _ii[0] + _di
+        if (_dj, _di) != (0, 0) and 0 <= _jn < Nl and 0 <= _in < Nl and _valid[_jn, _in]:
+            _acc += lbm3d.macroscopic(s_lbm10["f"][:, :, _jn, _in])[0][0]; _cnt += 1
 print(f"first uncovered node: density {_rho[0, 0]:.10f}, mean of its {_cnt} fluid neighbours {_acc / _cnt:.10f}")
 
 _th = np.linspace(0, 2 * np.pi, 200)
@@ -814,7 +815,7 @@ $$\mathbf u\leftarrow\mathbf u^*+\chi\,(\mathbf u_{body}-\mathbf u^*),\qquad
 
 This is the default mask, `mask="ramp"`: $\chi=1$ for $r\le R-\varepsilon$, falling linearly to $0$ at $r=R$, so the
 blending layer lies *inside* the circle and nothing outside it is touched. (`mask="tanh"` selects the smoother
-$\tfrac12(1-\tanh\frac{r-R}{\varepsilon})$ of the 2D page, whose tails reach about three cells outside $R$.)
+$\tfrac12(1-\tanh\frac{r-R}{\varepsilon})$ of the 2D formulation, whose tails reach about three cells outside $R$.)
 Inside the cylinder the fluid velocity is replaced by the body's (orbit + spin, $w_{body}=0$); in the thin
 layer it is blended; elsewhere nothing changes. The force that holds the fluid to the body is
 $\chi(\mathbf u_{body}-\mathbf u^*)/\Delta t$ per volume, so **the torque** the page reports is the sum of its
@@ -977,10 +978,10 @@ figure([dict(type="scatter", x=[r["t"] for r in hist_fv], y=[r["E"] for r in his
 # =====================================================================================================
 # 2D vs 3D
 # =====================================================================================================
-dict(title="2D versus 3D: the experiment (same box, same seed)", md=r"""
+dict(title="2D versus 3D: the comparison experiment (same box, same seed)", md=r"""
 **The question.** Does the flow that is exactly two-dimensional when $N_z=1$ stay two-dimensional when the
 cylinder has a finite span $N_z>1$ and a tiny perturbation is added? Everything is identical in the two runs
-(box, cylinder, Reynolds number, spin and orbit, $\Delta t$, solver) except $N_z$: the 3D run also carries the
+(box, cylinder, Reynolds number, spin and orbit, $\Delta t$, solver) except $N_z$: the 3D run also includes the
 seed $w_0$ of step FV 1 (the 2D run has none, and cannot have any).
 
 **What is recorded** at regular intervals, from the cell-centred velocity $\mathbf U$ with `diagnostics.summary`

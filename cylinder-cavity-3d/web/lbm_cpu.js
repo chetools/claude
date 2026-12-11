@@ -90,7 +90,7 @@
     var nu = Uref * 2 * a.R / a.Re;
     var Omega = a.Us / a.R;
     var omega_o = ro > 0 ? Uo / ro : 0.0;
-    var Umax = Math.abs(a.Us) + Math.abs(omega_o) * (ro + a.R);
+    var Umax = Math.abs(a.Us) + Math.abs(Uo);
     var Ub = Umax || Uref;
     var u_lb = a.u_lb;
     if (u_lb === null || u_lb === undefined) u_lb = Math.min(0.05, Ub / (6.0 * nu * N));   // nu_lb <= 1/6 (tau <= 1)
@@ -239,7 +239,7 @@
           for (var dj = -1; dj <= 1; dj++)
             for (var di = -1; di <= 1; di++) {
               if (dj === 0 && di === 0) continue;
-              var jn = (j0 + dj + N) % N, inn = (i0 + di + N) % N;
+              var jn = j0 + dj, inn = i0 + di; if (jn < 0 || jn >= N || inn < 0 || inn >= N) continue;
               if (so[jn * N + inn] || sn[jn * N + inn]) continue;
               var n = (k * N + jn) * N + inn;
               var rho = 0.0, mx = 0.0, my = 0.0, mz = 0.0, q;

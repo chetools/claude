@@ -55,7 +55,7 @@ for (const cs of ref.cases) {
   check(`${o.samples.length} velocity samples, relative to max|sample|`, worstScaled, TOL);
 }
 
-// ---- the library self-test (what the page's Validation tab runs)
+// ---- the library self-test (what the page's Validation section runs)
 const rows = await fv.selftest(p => new fv.CpuSolver(p), ref);
 const bad = rows.filter(r => !r.pass);
 console.log(`selftest(): ${rows.length} rows, ${bad.length} failing, worst reldiff ${Math.max(...rows.map(r => r.reldiff)).toExponential(2)}`);

@@ -65,7 +65,7 @@ LBM (D3Q19, nodes at cell centres x = (i+½)h, etc.; halfway bounce-back walls s
    7:(1,1,0) 8:(-1,-1,0) 9:(1,-1,0) 10:(-1,1,0) 11:(1,0,1) 12:(-1,0,-1) 13:(1,0,-1) 14:(-1,0,1)
    15:(0,1,1) 16:(0,-1,-1) 17:(0,1,-1) 18:(0,-1,1)
   weights 1/3 (rest), 1/18 (axis), 1/36 (diagonal); c_s² = 1/3.
-  Unit conversion: dt = u_lb·h / U_body_max (U_body_max = |Us| + |ω_o|(ro+R), as FV's Umax),
+  Unit conversion: dt = u_lb·h / U_body_max (U_body_max = |Us| + |Uo|, as FV's Umax),
   ν_lb = ν dt / h², τ = 3ν_lb + ½; u_phys = u_lb_field · h/dt.
   With Nz = 1 periodic and BGK, D3Q19 summed over c_z equals D2Q9 BGK exactly — test it.
   Body: interpolated (Bouzidi–Firdaouss–Lallemand) bounce-back with moving-wall term
@@ -139,7 +139,7 @@ Self-test: python/selftest_lbm.py and python/selftest_fv.py each define `referen
 {cases:[{inp, steps, outputs:{torque, E, samples:[[c,k,j,i,value],...], checksum}}]} at small grids
 (N=16, Nz=4 and Nz=1; spin+orbit, periodic and walls, seed>0). build.py embeds them as window.REF =
 {lbm:…, fv:…}. Each method file also defines `CC3.<method>.selftest(solverFactory, ref)` -> list of rows
-{name, expected, got, absdiff, reldiff, tol, pass} so the app's Validation tab can show them.
+{name, expected, got, absdiff, reldiff, tol, pass} so the app's Validation section can show them.
 Tolerances: JS cpu f64 vs numpy ≤ 1e-12 relative; GPU f32 vs numpy: state measured, typical 1e-4…1e-3.
 Headless GPU testing: /opt/pw-browsers/chromium with --enable-unsafe-webgpu --use-webgpu-adapter=swiftshader
 on an http://localhost page (python -m http.server); compute works, canvas present does not — render

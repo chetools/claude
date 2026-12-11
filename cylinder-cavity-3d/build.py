@@ -33,7 +33,7 @@ DIST = os.path.join(ROOT, "dist")
 NOTEBOOK_DIR = os.path.join(ROOT, "notebook")
 sys.path.insert(0, PYDIR)
 
-TITLE = "Cylinder in a Box — 3D Navier–Stokes"
+TITLE = "Cylinder in a Box: 3D Navier–Stokes"
 MOLAB_URL = "https://molab.marimo.io/github/chetools/claude/blob/gh-pages/cylinder-cavity-3d/walkthrough_molab.py"
 PAGE_NAME = "cylinder-cavity-3d-standalone.html"
 NOTEBOOK_NAME = "walkthrough_molab.py"

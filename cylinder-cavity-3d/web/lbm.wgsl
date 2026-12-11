@@ -113,8 +113,9 @@ fn refill(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid:
   for (var dj = -1; dj <= 1; dj++) {
     for (var di = -1; di <= 1; di++) {
       if (dj == 0 && di == 0) { continue; }
-      let jn = (j0 + dj + Ni) % Ni;
-      let inn = (i0 + di + Ni) % Ni;
+      let jn = j0 + dj;
+      let inn = i0 + di;
+      if (jn < 0 || jn >= Ni || inn < 0 || inn >= Ni) { continue; }
       if ((mask[u32(jn) * N + u32(inn)] & 3u) != 0u) { continue; }
       let nn = (k * N + u32(jn)) * N + u32(inn);
       var rho = 0.0;

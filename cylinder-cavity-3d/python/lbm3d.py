@@ -100,7 +100,7 @@ def make_params(N=64, Nz=1, Re=200.0, R=0.1, ro=0.2, Us=1.0, Uo=0.0, span="perio
     nu = Uref * 2 * R / Re
     Omega = Us / R
     omega_o = Uo / ro if ro > 0 else 0.0
-    Umax = abs(Us) + abs(omega_o) * (ro + R)        # fastest point of the body
+    Umax = abs(Us) + abs(Uo)        # fastest point of the body
     Ub = Umax or Uref
     if u_lb is None:
         u_lb = min(0.05, Ub / (6.0 * nu * N))
@@ -392,9 +392,11 @@ def refill(f, solid_old, solid_new, body, p):
         for di in (-1, 0, 1):
             if dj == 0 and di == 0:
                 continue
-            jn, i_n = (jj + dj) % N, (ii + di) % N
-            m = valid[jn, i_n].astype(float)
-            fn = f[:, :, jn, i_n]                          # (19, Nz, n)
+            jn, i_n = jj + dj, ii + di
+            inb = (jn >= 0) & (jn < N) & (i_n >= 0) & (i_n < N)
+            jn_c, i_c = np.clip(jn, 0, N - 1), np.clip(i_n, 0, N - 1)
+            m = (valid[jn_c, i_c] & inb).astype(float)
+            fn = f[:, :, jn_c, i_c]                        # (19, Nz, n); clipped index, masked out by m where out of bounds
             rho, u = macroscopic(fn)
             acc_neq = acc_neq + m * (fn - equilibrium(rho, u))
             acc_rho = acc_rho + m * rho

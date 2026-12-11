@@ -44,7 +44,7 @@ def make_params(N=64, Nz=1, Re=200.0, R=0.1, ro=0.2, Us=1.0, Uo=0.0, span="perio
     nu = Uref * 2 * R / Re
     Omega = Us / R
     omega_o = Uo / ro if ro > 0 else 0.0
-    Umax = abs(Us) + abs(omega_o) * (ro + R)        # fastest point of the body
+    Umax = abs(Us) + abs(Uo)        # fastest point of the body
     # Same formula as 2D.  The explicit diffusion limit of AB2 is nu dt/h^2 < 1/8 in 2D
     # and < 1/12 in 3D (largest eigenvalue of the 7-point stencil is 12 nu/h^2).
     # fdiff = 0.05 < 1/12 keeps a safety factor 1.7 in 3D, so it is NOT changed; keeping

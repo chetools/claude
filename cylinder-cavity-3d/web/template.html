@@ -99,7 +99,7 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
   <div id="app">
     <h1>Cylinder in a box, in 3D</h1>
     <p class="intro">A cylinder spins and orbits inside a closed box, and the flow is computed in three dimensions.
-    The 2D page is the same code with one spanwise cell (N<sub>z</sub> = 1). Two solvers, lattice Boltzmann and
+    The 2D baseline is the same code with one spanwise cell (N<sub>z</sub> = 1). Two solvers, lattice Boltzmann and
     finite volumes, take the same inputs and are checked against each other.</p>
     <div id="warn" class="warn" hidden></div>
     <div id="err" class="err" hidden></div>
@@ -184,11 +184,11 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <p class="caption">The MoLab notebook is editable; run all cells once after opening</p>
       <details>
         <summary>Browser solver source (JavaScript)</summary>
-        <h4>cpu.js</h4>
+        <h3>cpu.js</h3>
         @@CPUJS_SRC@@
-        <h4>gpu.js</h4>
+        <h3>gpu.js</h3>
         @@GPUJS_SRC@@
-        <h4>tracers.js (flow particles)</h4>
+        <h3>tracers.js (flow particles)</h3>
         @@TRACERJS_SRC@@
       </details>
       <!--/CODE_BODY--></div>

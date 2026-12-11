@@ -105,7 +105,7 @@ async function trailsVisible(page, w, label, min = 300) {     // pause, compare 
   const nice = (x) => { const e = 10 ** Math.floor(Math.log10(x)); return [1, 1.5, 2, 2.5, 3, 5, 10].some((v) => Math.abs(x / e - v) < 1e-9); };
   ok(d.preset === 'default' && d.method === 'fv' && d.N === 128 && d.Nz === 64 && d.Re === 800 && d.Uo === 1, 'default preset: FV, 128x128x64, Re 800, spin + orbit');
   ok(d.field === 'speed' && d.part === '20000' && d.T === 0.2 && d.m2 === 'slice-xy' && d.m3 === 'volume', 'default display: speed, 20 000 particles, trail 0.2, slice xy | volume');
-  ok(nice(d.sref) && d.v === '0.2 t.u.', `colour-bar top ${d.sref} is a nice number; trail label "${d.v}"`);
+  ok(nice(d.sref) && d.v === '0.2 time units', `colour-bar top ${d.sref} is a nice number; trail label "${d.v}"`);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: SH + 'particles_default.png', fullPage: false });
   ok(errs.length === 0, 'default: no console errors ' + errs.join(' / '));

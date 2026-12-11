@@ -32,7 +32,7 @@
     const nu = Uref * 2 * R / Re;
     const Omega = Us / R;
     const omega_o = ro > 0 ? Uo / ro : 0.0;
-    const Umax = Math.abs(Us) + Math.abs(omega_o) * (ro + R);       // fastest point of the body
+    const Umax = Math.abs(Us) + Math.abs(Uo);       // fastest point of the body
     const dt = 1.0 / (Umax / (cfl * h) + nu / (fdiff * h * h));     // both limits, combined
     return { N, Nz, h, Lz: Nz * h, span, Re, R, ro, Us, Uo, mask, nu, Uref, seed, Omega, omega_o, dt,
       eps: width * h, vcycles, nu1, nu2, ncoarse };

@@ -6,7 +6,7 @@ it can run in your browser:
 
 - **JavaScript on the CPU** (`lbm_cpu.js`, `fv_cpu.js`, `diagnostics.js`): the fallback when there is no WebGPU.
   Numbers are 64-bit floats, as in numpy.
-- **WGSL on the GPU** (`lbm.wgsl`, `fv.wgsl`, and for pictures `render.wgsl`, `iso.wgsl`), driven by JavaScript
+- **WGSL (WebGPU Shading Language) on the GPU** (`lbm.wgsl`, `fv.wgsl`, and for pictures `render.wgsl`, `iso.wgsl`), driven by JavaScript
   (`lbm_gpu.js`, `fv_gpu.js`, `render.js`). WGSL is the shader language of WebGPU. Numbers are 32-bit floats.
 
 The names were kept the same on purpose. If you understand a Python function you can find its twin below.
@@ -158,7 +158,7 @@ Two details are worth knowing for reading the code:
   32-bit floats cannot accumulate the angle accurately, the CPU re-bases the angle every `STEPS_PER_PASS = 16` steps (comment in `fv_gpu.js`).
   The CPU reads the results back only for the charts.
 
-### 32-bit and 64-bit numbers, and what the Validation tab compares
+### 32-bit and 64-bit numbers, and what the Validation section compares
 
 numpy and the JavaScript CPU solvers use 64-bit floats (about 16 significant digits; relative rounding $\approx2.2\times10^{-16}$). WebGPU shaders use
 32-bit floats (about 7 digits; relative rounding $\approx1.2\times10^{-7}$). Two consequences:
@@ -166,7 +166,7 @@ numpy and the JavaScript CPU solvers use 64-bit floats (about 16 significant dig
 - A GPU result is the same *algorithm* in lower precision: rounding differences grow over many steps. They are not an error in the algorithm.
 - Some functions fail in 32 bits for large arguments (`tanh` can return NaN). The optional legacy `tanh` penalisation mask in `fv.wgsl` therefore clamps its argument to $[-20, 20]$ before calling `tanh`.
 
-The Validation tab runs small test cases (listed in `python/selftest_lbm.py` and `python/selftest_fv.py`: $N=16$, $N_z=4$ and 1, periodic and walls, with spin and
+The Validation section runs small test cases (listed in `python/selftest_lbm.py` and `python/selftest_fv.py`: $N=16$, $N_z=4$ and 1, periodic and walls, with spin and
 orbit) with each solver and compares them with the numpy values embedded in the page at build time. The checks (`selftest` in the four solver files):
 
 | check | how it is compared |
@@ -239,7 +239,7 @@ The trails are massless tracers moved by each panel's computed velocity. The rea
    - **Opacity:** it is lowered where trails would overlap. The covered fraction is estimated as (particles per unit area) × (rms speed × $T$) × (one pixel).
    - Storing positions, rather than painting into an image, keeps the trails correct when the 3D view is rotated.
 
-The Validation tab checks `velAt` on a linear field (trilinear interpolation reproduces it exactly) and on the walls (exactly zero). It checks RK2
+The Validation section checks `velAt` on a linear field (trilinear interpolation reproduces it exactly) and on the walls (exactly zero). It checks RK2
 against the exact circle of a solid-body rotation (the error falls by 4 when the steps are halved), and that the same 0.5 time units in short or
 long frames give the same trail. It compares `trails.wgsl` value by value with `tracers.js` on the same 32-bit velocity field.
 
@@ -247,4 +247,4 @@ long frames give the same trail. It compares `trails.wgsl` value by value with `
 
 The function map above was built from the names in the files and every name was looked up with a text search. The statements about
 tolerances are read from the code (`selftest` functions and the comments in `lbm_cpu.js`, `fv_cpu.js`). No timing or speed statement is made on
-this page; the Validation tab can measure what your machine does.
+this page; the Validation section can measure what your machine does.

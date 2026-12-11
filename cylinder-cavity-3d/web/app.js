@@ -142,7 +142,7 @@
     $('v-ro').textContent = q.ro.toFixed(2); $('v-r').textContent = q.R.toFixed(2);
     $('v-slice').textContent = (+$('in-slice').value).toFixed(2);
     $('cap-lz').textContent = `L_z = N_z / N = ${fmtG(q.Nz / q.N, 3)}  (${q.Nz} cells of size 1/${q.N})` +
-      (Math.min(4, q.Nz >> 2) === 0 ? '. N_z < 4: the seed has no modes (SPEC: M = min(4, N_z // 4) = 0).' : '');
+      (Math.min(4, q.Nz >> 2) === 0 ? '. N_z < 4: the 3D perturbation seed is inactive because M = min(4, floor(N_z / 4)) = 0.' : '');
   }
   // a preset's optional display settings: {field, particles, trail (time units), mode2d, mode3d}
   function applyDisplay(d) {
@@ -280,7 +280,7 @@
     const f = FIELDS[$('in-field').value], r = sim.range;
     const rt = r ? (f.sym ? `±${fmtG(r[1], 3)}` : `${fmtG(r[0], 3)} … ${fmtG(r[1], 3)}`) : '–';
     const np = +$('in-part').value, T = CC3.tracers.trailTime(+$('in-trail').value);
-    $('v-trail').textContent = `${fmtG(T, 2)} t.u.`;
+    $('v-trail').textContent = `${fmtG(T, 2)} time units`;
     $('trail-bar').hidden = !np;
     $('tb-hi').textContent = `${fmtG(sim.sref || 1, 3)} and faster (2 × the rms speed of the more energetic run)`;
     $('cap-scale').textContent = !np ? `Colour scale (the same in both panels): ${f.short} ${rt}. It follows the flow's own ` +
@@ -328,7 +328,7 @@
   async function rebuild() {
     sim.pendingRebuild = false;
     let inp = readInputs();
-    if (inp.ro + inp.R > 0.45) { inp.ro = Math.max(0, 0.45 - inp.R); $('in-ro').value = inp.ro; }
+    if (inp.ro + inp.R > 0.45) { inp.ro = Math.max(0, 0.45 - inp.R); $('in-ro').value = inp.ro; showValues(); }
     sim.notes = [];
     if (sim.backend === 'cpu') {
       const c = clampCpu(inp.N, inp.Nz);
@@ -372,7 +372,7 @@
     const parts = [...sim.notes];
     if (sim.backend === 'cpu') parts.unshift(sim.forcedCpu ? 'Running the JavaScript CPU solvers, as requested (<code>?cpu</code>).'
       : `WebGPU is not available here${sim.whyNoGpu ? ' (' + esc(sim.whyNoGpu) + ')' : ''}, so JavaScript ports of the solvers run on the CPU. ` +
-        'The grids are limited to small sizes (N ≤ 64, N·N·N<sub>z</sub> ≤ 32768) and only slice views are drawn. ' +
+        'The grids are limited to small sizes (N ≤ 64, N·N·N<sub>z</sub> ≤ 32&#8239;768) and only slice views are drawn. ' +
         'For the GPU version use a recent Chrome or Edge (version 113 or later), Safari 26, or Firefox 141 or later on Windows.');
     return parts.map(esc).join('<br>').replace(/&lt;(\/?(code|sub))&gt;/g, '<$1>');
   }
@@ -498,7 +498,7 @@
     $('m-e').textContent = fmtG(L.r3.E, 4);
     $('m-e-sub').textContent = `2D ${fmtG(L.r2.E, 4)} · fluid only`;
     $('m-tq').textContent = fmtG(L.r3.torque, 4);
-    $('m-tq-sub').textContent = Number.isFinite(L.r3.torque) ? `2D ${fmtG(L.r2.torque, 4)} · 0.25 t.u.` : `mean starts at t = ${TORQUE_WIN}`;
+    $('m-tq-sub').textContent = Number.isFinite(L.r3.torque) ? `2D ${fmtG(L.r2.torque, 4)} · 0.25 time units` : `mean starts at t = ${TORQUE_WIN}`;
     $('m-r3').textContent = L.r3.E > 0 ? fmtE(L.r3.E3d / L.r3.E, 2) : '–';
     $('m-r3-sub').textContent = 'share of E that varies in z';
     if (inp.method === 'fv') {
