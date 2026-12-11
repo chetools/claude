@@ -132,11 +132,11 @@ function rtdMoments(t, c, pulse = 0, tail = true) {
   const mean = m1 / m0;
   return {E: c.map((v) => v / m0), mean: mean - 0.5 * pulse, variance: m2 / m0 - mean * mean - pulse * pulse / 12, lam};
 }
-function fitDispersion(a, b, dx) {
-  const dt = b.mean - a.mean, dv = b.variance - a.variance, u = dx / dt, Pe = 2 * dt * dt / dv;
-  return {u, Pe, DL: u * dx / Pe, N: dt * dt / dv, tau: dt, variance: dv};
+function fitDispersion(a, b, dl) {
+  const dt = b.mean - a.mean, dv = b.variance - a.variance, u = dl / dt, Pe = 2 * dt * dt / dv;
+  return {u, Pe, DL: u * dl / Pe, N: dt * dt / dv, tau: dt, variance: dv};
 }
-const Edisp = (th, Pe) => { th = Math.max(th, 1e-12); return Math.sqrt(Pe / (4 * Math.PI * th)) * Math.exp(-Pe * (1 - th) ** 2 / (4 * th)); };
+const Edisp = (th, Pe) => { th = Math.max(th, 1e-12); return Math.sqrt(Pe / (4 * Math.PI * th ** 3)) * Math.exp(-Pe * (1 - th) ** 2 / (4 * th)); };
 const Etanks = (th, N) => { th = Math.max(th, 1e-12); return Math.exp(N * Math.log(N) + (N - 1) * Math.log(th) - N * th - lgamma(N)); };
 
 // ---------------------------------------------------------------- state
@@ -190,6 +190,7 @@ function rebuild(keepBed = false) {
   canvas = makeCanvas();
   sim = createSim(bed);
   S = newRunState(v);
+  $('btn-freeze').checked = false;
   applyParams();
   lastV = v;
   $('cv-wrap').style.aspectRatio = `${bed.nx} / ${bed.ny}`;
@@ -378,7 +379,9 @@ function renderMetrics() {
   const ergun = 150 * S.v.rhoSI * S.v.nuSI * USI * (1 - bed.eps) ** 2 / (bed.eps ** 3 * (S.v.dp * 1e-3) ** 2)
     + 1.75 * S.v.rhoSI * USI * USI * (1 - bed.eps) / (bed.eps ** 3 * S.v.dp * 1e-3);
   $('m-dp').textContent = fmt(gradSI, 3) + ' Pa/m';
-  $('m-dp-sub').innerHTML = `at U = ${fmt(USI * 1e3, 3)} mm/s · Ergun (spheres, same ε): ${fmt(ergun, 3)} Pa/m`;
+  $('m-dp-sub').innerHTML = bed.disks.length
+    ? `at U<sub>s</sub> = ${fmt(USI * 1e3, 3)} mm/s · Ergun (spheres, same ε): ${fmt(ergun, 3)} Pa/m`
+    : `at U<sub>s</sub> = ${fmt(USI * 1e3, 3)} mm/s · (empty channel; Ergun applies only to packed beds)`;
   if (S.rtd) {
     $('m-dl').textContent = fmt(S.rtd.fit.DL / S.rtd.Dm, 3);
     $('m-dl-sub').innerHTML = `Pe = ${fmt(S.rtd.fit.Pe, 3)}, N = ${fmt(S.rtd.fit.N, 3)} tanks${S.rtd.partial ? ' (provisional)' : ''}`;
@@ -425,7 +428,7 @@ function renderLiveCharts() {
     });
   }
   Plotly.react('chart-det', dt, baseLayout('Cup-mixing tracer concentration at the detectors', {
-    xaxis: {title: 'time / (Δx / u)  (interstitial passage time between detectors)'}, yaxis: {title: 'c / c_pulse'},
+    xaxis: {title: 'time / (Δℓ / u)  (interstitial passage time between detectors)'}, yaxis: {title: 'c / c_pulse'},
     annotations: T ? [] : [{text: 'Press “Inject tracer pulse” once the flow is steady', showarrow: false, xref: 'paper', yref: 'paper', x: 0.5, y: 0.5}]}), PLOT_CFG);
 }
 const visible = (id) => $(id) && $(id).offsetParent !== null;
@@ -456,8 +459,8 @@ function renderRTD() {
     ['tail decay λ [steps]', R.a.lam ? fmt(R.a.lam, 3) : '–', R.b.lam ? fmt(R.b.lam, 3) : '–', '']];
   let html = '<table class="data">' + rows.map((r, i) => '<tr>' + r.map((c) => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('') + '</tr>').join('') + '</table>';
   html += `<table class="data"><tr><th>Result</th><th>value</th></tr>
-    <tr><td>interstitial velocity from the moments, Δx/Δt̄</td><td>${fmt(f.u, 4)} (U<sub>s</sub>/ε = ${fmt(R.uInt, 4)})</td></tr>
-    <tr><td>Péclet number Pe = uΔx/D<sub>L</sub> = 2Δt̄²/Δσ²</td><td>${fmt(f.Pe, 4)}</td></tr>
+    <tr><td>interstitial velocity from the moments, Δℓ/Δt̄</td><td>${fmt(f.u, 4)} (U<sub>s</sub>/ε = ${fmt(R.uInt, 4)})</td></tr>
+    <tr><td>Péclet number Pe = uΔℓ/D<sub>L</sub> = 2Δt̄²/Δσ²</td><td>${fmt(f.Pe, 4)}</td></tr>
     <tr><td>tanks in series N = Δt̄²/Δσ²</td><td>${fmt(f.N, 4)}</td></tr>
     <tr><td>axial dispersion coefficient D<sub>L</sub> / D<sub>m</sub></td><td>${fmt(f.DL / R.Dm, 4)}</td></tr>
     <tr><td>particle Péclet u d / D<sub>L</sub></td><td>${fmt(f.u * bed.d / f.DL, 4)}</td></tr>`;
@@ -479,7 +482,12 @@ function onCanvasPointer(e) {
   const x = (e.clientX - r.left) / r.width * bed.nx, y = (1 - (e.clientY - r.top) / r.height) * bed.ny;
   if (mode === 'add') {
     const dd = bed.D;
-    if (bed.disks.some(([cx, cy, d]) => Math.hypot(cx - x, cy - y) < 0.5 * (d + dd) * 0.6)) return;
+    if (bed.disks.some(([cx, cy, d]) => {
+      let dx = x - cx, dy = y - cy;
+      if (dx > bed.nx / 2) dx -= bed.nx; else if (dx < -bed.nx / 2) dx += bed.nx;
+      if (!bed.walls) { if (dy > bed.ny / 2) dy -= bed.ny; else if (dy < -bed.ny / 2) dy += bed.ny; }
+      return Math.hypot(dx, dy) < 0.5 * (d + dd) * 0.6;
+    })) return;
     bed.disks.push([x, y, dd]);
   } else {
     const i = bed.disks.findIndex(([cx, cy, d]) => {
@@ -536,7 +544,7 @@ async function runSweep(kind) {
   sweepRunning = true; sweepCancel = false;
   btn.textContent = 'Stop'; other.disabled = true;
   const pts = [], jammed = [], unstable = [];
-  let ReCap = null;
+  let ReCap = null, forcedRe = false;
   try {
     if (kind === 'eps') {
       const list = (v.layout === 'random' ? [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9] : [0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9])
@@ -563,6 +571,8 @@ async function runSweep(kind) {
       }
     } else {
       if (v.layout === 'empty') throw new Error('choose a layout with particles');
+      const reMagic = MAGIC[v.coll] === null ? 3 / 16 : MAGIC[v.coll];
+      forcedRe = MAGIC[v.coll] === null;
       const b = bed;
       // the lattice velocity must stay small (~0.03) and tau not too close to 1/2: Re_max = 0.03 d / nu_min
       const nuMin = 0.008, ReMax = 0.03 * b.d / nuMin;
@@ -577,7 +587,7 @@ async function runSweep(kind) {
         if (kDarcy) g *= 1 + 0.012 * list[i] / (1 - b.eps);                 // rough inertial head start
         status.textContent = `Point ${i + 1} of ${list.length}: Re target ${list[i]}, τ = ${tau.toFixed(3)}…`;
         const s = createSim(b, false);
-        const [wp, wm] = trtRates(tau, MAGIC[v.coll]);
+        const [wp, wm] = trtRates(tau, reMagic);
         s.setParams({wp, wm, gx: g, gy: 0, det: b.det});
         const r = await converge(s, b, nu, g, {maxSteps: 80000, tol: 2e-4, cancel: () => sweepCancel,
           progress: (f) => setBar(bar, (i + f) / list.length)});
@@ -594,7 +604,8 @@ async function runSweep(kind) {
     status.textContent = sweepCancel ? 'Stopped.' : `Done: ${pts.length} points.` + (jammed.length ? ` Targets ${jammed.join(', ')}
       skipped: random addition jams at ε ≈ ${fmt(Math.min(...pts.map((q) => q.eps)), 3)} with this gap (lower the gap to pack denser).` : '')
       + (ReCap ? ` Re is limited to ${fmt(ReCap, 2)} at D = ${bed.D} cells per diameter (more cells allow higher Re).` : '')
-      + (unstable.length ? ` Unstable (dropped) at Re = ${unstable.join(', ')}.` : '');
+      + (unstable.length ? ` Unstable (dropped) at Re = ${unstable.join(', ')}.` : '')
+      + (forcedRe ? ' BGK was selected, so this sweep ran with TRT (Λ = 3/16): with BGK the permeability depends on τ, which changes along the sweep.' : '');
   } catch (e) {
     status.textContent = 'Sweep failed: ' + e.message;
   } finally {
@@ -679,7 +690,7 @@ function setPill(cls, text) { const p = $('py-pill'); p.className = 'pill ' + cl
 function startPython() {
   if (py.worker) return;
   setPill('busy', 'loading…');
-  PY_STATUS.forEach((id) => { $(id).textContent = 'Loading Python (Pyodide and numpy, about 15 MB)…'; });
+  PY_STATUS.forEach((id) => { $(id).textContent = 'Loading Python (Pyodide and numpy, about 15\u202fMB)…'; });
   py.worker = new Worker(URL.createObjectURL(new Blob([PY_WORKER_SRC], {type: 'text/javascript'})));
   py.worker.onmessage = (e) => {
     const m = e.data;
@@ -880,7 +891,7 @@ $('race-go').addEventListener('click', async () => {
       const r = await pyCall(`
 a = ARGS
 solid = np.array(a["solid"], dtype=bool).reshape(a["ny"], a["nx"])
-wp, wm = lbm.trt_rates(a["tau"])
+wp, wm = lbm.trt_rates(a["tau"], a["magic"])
 twp, twm = lbm.tracer_rates(0.02)
 f = lbm.init_flow(solid); gg = lbm.init_tracer(solid)
 f, rho, ux, uy = lbm.flow_step(f, solid, wp, wm, a["g"])
@@ -889,7 +900,7 @@ while time.perf_counter() - t0 < 2.5:
     f, rho, ux, uy = lbm.flow_step(f, solid, wp, wm, a["g"])
     gg, c = lbm.tracer_step(gg, solid, ux, uy, twp, twm, 0.0)
     n += 1
-json.dumps(dict(n=n, secs=time.perf_counter() - t0))`, {solid: Array.from(b.solid), nx: b.nx, ny: b.ny, tau: S.v.tau, g: S.g});
+json.dumps(dict(n=n, secs=time.perf_counter() - t0))`, {solid: Array.from(b.solid), nx: b.nx, ny: b.ny, tau: S.v.tau, magic: S.magic, g: S.g});
       res.py = r.n * cells / r.secs / 1e6;
     }
     bar(1);

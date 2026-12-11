@@ -16,7 +16,7 @@ reference density are all 1. A physical problem enters only through dimensionles
 - The bed is described in particle diameters: a domain $L_x/d \times L_y/d$, a porosity $\varepsilon$, and a
   minimum gap between particles (in 2D, touching disks would seal the pores).
 - **Resolution** $D$ is the number of cells per particle diameter. It sets $\Delta x = d/D$.
-- The relaxation time $\tau$ sets the lattice viscosity $\nu = c_s^2(\tau - \tfrac12)$ with $c_s^2 = 1/3$.
+- The relaxation time $\tau$ sets the lattice viscosity through Theory §3, Eq. (11).
 
 The breakdown runs on a coarse grid ($D = 10$) so that every step finishes in seconds in plain numpy. The
 App tab runs the same algorithm on the GPU, typically at $D = 24$ and up to millions of cells.
@@ -37,16 +37,11 @@ print(f"tau = {p['tau']}  ->  lattice viscosity nu = {nu:.4f}")
 
 dict(title="The D2Q9 lattice", md=r"""
 Each cell stores nine populations $f_i$: the density of particles moving with the discrete
-velocity $\mathbf c_i$ (rest, four axis neighbours, four diagonals). The weights $w_i$ are chosen so that the
-lattice's velocity moments match those of a Maxwell distribution up to fourth order. That is what makes
-the large-scale dynamics isotropic Navier–Stokes, even though particles move in only nine directions:
-
-$$\sum_i w_i = 1,\qquad \sum_i w_i c_{i\alpha} c_{i\beta} = c_s^2\,\delta_{\alpha\beta},\qquad
-\sum_i w_i c_{i\alpha}c_{i\beta}c_{i\gamma}c_{i\delta} = c_s^4(\delta_{\alpha\beta}\delta_{\gamma\delta}+\delta_{\alpha\gamma}\delta_{\beta\delta}+\delta_{\alpha\delta}\delta_{\beta\gamma}).$$
-
-Odd moments vanish by symmetry. Here $\delta_{\alpha\beta}$ is the Kronecker delta (1 when $\alpha = \beta$,
-0 otherwise) and the Greek indices $\alpha, \beta, \ldots$ label the two space directions, $x$ and $y$.
-`OPP[i]` is the index of $-\mathbf c_i$, used for bounce-back.
+velocity $\mathbf c_i$ (rest, four axis neighbours, four diagonals). Theory §3 sets out the D2Q9 lattice:
+the nine velocities, the weights $w_i = 4/9$, $1/9$, $1/36$ (rest, axis, diagonal), and the moment
+identities those weights satisfy through fourth order, which make the large-scale dynamics isotropic
+Navier–Stokes even though particles move in only nine directions. This step verifies those identities
+numerically. `OPP[i]` is the index of $-\mathbf c_i$, used for bounce-back.
 """, code=r'''
 print(" i   c_i      w_i     opp")
 for _i in range(9):
@@ -60,19 +55,13 @@ print("sum w c_x^2 c_y^2=", (lbm.W * cx ** 2 * cy ** 2).sum(), "  (cs^4 = 1/9)")
 '''),
 
 dict(title="The equilibrium distribution and its moments", md=r"""
-Collisions push the populations towards a local equilibrium, a second-order expansion of the Maxwell
-distribution in the velocity:
-
-$$f_i^{\mathrm{eq}} = w_i\,\rho\left(1 + \frac{\mathbf c_i\!\cdot\!\mathbf u}{c_s^2} + \frac{(\mathbf c_i\!\cdot\!\mathbf u)^2}{2c_s^4}
-- \frac{\mathbf u\!\cdot\!\mathbf u}{2c_s^2}\right).$$
-
-At $c_s^2 = 1/3$ the coefficients $1/c_s^2$, $1/(2c_s^4)$ and $1/(2c_s^2)$ are $3$, $9/2$ and $3/2$: this is the same
-equilibrium as Theory §3, written with $c_s$ kept symbolic.
-
-Its zeroth and first moments return the density and momentum it was built from. Its second moment is the
-inviscid momentum flux $p\,\delta_{\alpha\beta} + \rho u_\alpha u_\beta$ with pressure $p = \rho c_s^2$. The
-lattice gas is therefore an ideal gas with sound speed $c_s$. Keeping $|\mathbf u| \ll c_s \approx 0.58$
-(low Mach number) is what makes it behave as an incompressible liquid.
+Collisions push the populations towards the local equilibrium of Theory §3, Eq. (9): the Maxwell
+distribution expanded to second order in the velocity $\mathbf u$. This step builds it for one cell and
+checks that its zeroth and first moments return the density and momentum it was built from, and that its
+second moment is the inviscid momentum flux $p\,\delta_{\alpha\beta} + \rho u_\alpha u_\beta$ (with
+$\delta_{\alpha\beta}$ the Kronecker delta, 1 when $\alpha = \beta$ and 0 otherwise) at the pressure
+$p = \rho c_s^2$ of Theory §3, so the lattice gas is an ideal gas with sound speed $c_s$. Keeping
+$|\mathbf u| \ll c_s \approx 0.58$ (low Mach number) is what makes it behave as an incompressible liquid.
 """, code=r'''
 _rho, _ux, _uy = 1.02, 0.05, -0.02
 feq = lbm.equilibrium(np.array(_rho), np.array(_ux), np.array(_uy))
@@ -94,7 +83,7 @@ The domain is periodic in both directions, so a disk leaving at one edge re-ente
 slightly from the target. The random numbers come from the same 32-bit generator as the page, so a given seed
 and domain size give the same bed in numpy, in the browser and in the notebook, at any resolution.
 
-The **specific surface** $a_s$ (solid perimeter / solid area — the 2D form of the particle surface per particle
+The **specific surface** $a_s$ (solid perimeter / solid area, the 2D form of the particle surface per particle
 volume of Theory §2) enters the Kozeny–Carman model.
 It is $4/d$ for equal disks, compared with $6/d$ for spheres.
 """, code=r'''
@@ -117,14 +106,11 @@ population arriving at $\mathbf x$ along $\mathbf c_i$ is the one that left $\ma
 earlier. The GPU uses the same form, because then every cell only *reads* from its neighbours and *writes*
 its own memory, so cells never conflict.
 
-If $\mathbf x - \mathbf c_i$ is a solid cell, nothing can come from there. Instead the population that
-left $\mathbf x$ towards the wall (direction $\bar\imath$, opposite to $i$) is reflected straight back:
-
-$$f_i(\mathbf x, t+1) = f^{*}_{\bar\imath}(\mathbf x, t).$$
-
-This is **halfway bounce-back**: the reflection takes one full step, so the no-slip wall effectively sits
-halfway between the fluid and solid nodes. Streaming only moves populations around, so the fluid's mass is
-conserved exactly, as the check below shows.
+If $\mathbf x - \mathbf c_i$ is a solid cell, nothing can come from there. The population is instead
+supplied by **halfway bounce-back** (Theory §4, Eq. (12)): the population that left $\mathbf x$ towards
+the wall is reflected straight back, so the no-slip wall effectively sits halfway between the fluid and
+solid nodes. Streaming only moves populations around, so the fluid's mass is conserved exactly, as the
+check below shows.
 """, code=r'''
 f0 = lbm.init_flow(solid)
 _rng = np.random.default_rng(0)
@@ -138,26 +124,18 @@ print(f"fluid mass after 20 streaming steps {f_test[:, ~solid].sum():.12f}")
 '''),
 
 dict(title="Collision: two relaxation times and a body force", md=r"""
-The **collision** relaxes the populations towards equilibrium. In the simplest (BGK) model all relax at
-one rate $\omega = 1/\tau$. The two-relaxation-time (**TRT**) model splits each pair of opposite populations
-into a symmetric and an antisymmetric part, $f_i^\pm = (f_i \pm f_{\bar\imath})/2$, and relaxes them
-at separate rates:
+The **collision** relaxes the populations towards equilibrium. Theory §5 sets out the
+two-relaxation-time (**TRT**) model used here (Eq. (14)): each pair of opposite populations is split into
+a symmetric and an antisymmetric part, relaxed at separate rates $\omega^+$ and $\omega^-$, with
+$\omega^+ = 1/\tau$ setting the viscosity and the "magic" combination $\Lambda$ of Eq. (15) fixing the
+wall position at fixed steady flow; $\Lambda = 3/16$ puts the bounce-back wall exactly halfway between
+nodes. BGK is the single-rate special case of §5.
 
-$$f_i^* = f_i - \omega^+\,(f_i^+ - f_i^{\mathrm{eq}+}) - \omega^-\,(f_i^- - f_i^{\mathrm{eq}-})
- + \left(1-\tfrac{\omega^+}{2}\right)S_i^+ + \left(1-\tfrac{\omega^-}{2}\right)S_i^-.$$
-
-- $\omega^+ = 1/\tau$ sets the viscosity.
-- $\omega^-$ follows from the "magic" combination $\Lambda = (1/\omega^+-\frac12)(1/\omega^--\frac12)$. At fixed $\Lambda$
-  the steady flow does not depend on $\nu$. $\Lambda = 3/16$ also puts the bounce-back wall exactly halfway
-  between nodes (Theory §5).
-
-The flow is driven by a uniform **body force** $g$ per unit volume. It plays the role of the pressure
-gradient $-\mathrm dp/\mathrm dx$, so the domain can be periodic in $x$. Guo's scheme adds it through the
-source $S_i = w_i[3(\mathbf c_i-\mathbf u) + 9(\mathbf c_i\cdot\mathbf u)\mathbf c_i]\cdot\mathbf F$ and through
-the velocity $\mathbf u = (\sum_i f_i\mathbf c_i + \mathbf F/2)/\rho$. The source splits like the populations,
-$S_i^\pm = (S_i \pm S_{\bar\imath})/2$, which Guo's form evaluates in closed form:
-$S_i^+ = w_i[9(\mathbf c_i\cdot\mathbf u)(\mathbf c_i\cdot\mathbf F) - 3\,\mathbf u\cdot\mathbf F]$ and
-$S_i^- = 3\,w_i\,\mathbf c_i\cdot\mathbf F$.
+The flow is driven by a uniform **body force** $g$ per unit volume, in vector form $\mathbf F$. It plays
+the role of the pressure gradient $-\mathrm dp/\mathrm dx$, so the domain can be periodic in $x$. Guo's
+scheme adds it through the source $S_i$ and the half-force velocity of Theory §4, Eq. (13); the code
+splits the source into symmetric and antisymmetric parts in the closed form that `lbm.collide_trt`
+implements.
 
 Check: a collision conserves mass exactly and changes the momentum by exactly $\mathbf F$ per step.
 """, code=r'''
@@ -207,13 +185,9 @@ dict(title="Flow through the bed", md=r"""
 Now the real geometry. Starting from rest, the body force accelerates the fluid until wall friction on the
 particles balances it. The flow spreads from the pores in about one viscous time $d^2/\nu$.
 
-We track the **permeability** through Darcy's law, with the body force in the role of the pressure gradient:
-
-$$U_s = \frac{k}{\mu}\,g\quad\Longrightarrow\quad k = \frac{\nu\,U_s}{g},$$
-
-where $U_s$ is the **superficial** velocity: the mean of $u_x$ over the whole domain, solid included. The two forms
-agree because the lattice density is 1 (step 1), so $\nu = \mu/\rho$ with $\rho = 1$. When $k$
-stops changing, the flow is steady.
+We track the **permeability** through Darcy's law as in Theory §7, Eq. (17): $k = \nu U_s/g$, with
+$U_s$ the **superficial** velocity (the mean of $u_x$ over the whole domain, solid included) and the
+body force in the role of the pressure gradient. When $k$ stops changing, the flow is steady.
 
 The velocity map shows **channeling**: most of the flow goes through a few connected wide pores, while the
 fluid in narrow throats and behind particles barely moves.
@@ -236,17 +210,15 @@ figure([dict(type="heatmap", z=np.round(speed / Us, 3).tolist(), colorscale="Vir
 '''),
 
 dict(title="Comparing with Kozeny–Carman, and checking the solver on an ordered array", md=r"""
-**Kozeny–Carman** treats the pore space as a bundle of tortuous capillaries with hydraulic radius
-$r_h = \varepsilon/(a_s(1-\varepsilon))$. The result is
+**Kozeny–Carman** (Theory §2) gives the permeability $k$ in terms of porosity $\varepsilon$, specific
+surface $a_s$ (step 4) and a Kozeny constant $K$, from a bundle of tortuous capillaries; for spheres
+($a_s = 6/d$) and $K = 150/36 \approx 4.2$ it is exactly the viscous term of Ergun's equation. A 2D bed
+of disks is more tortuous than a 3D packing, because the fluid cannot go *around* a particle in the
+third dimension, so its Kozeny constant is larger and we measure it.
 
-$$k = \frac{\varepsilon^3}{K\,a_s^2\,(1-\varepsilon)^2}.$$
-
-For spheres ($a_s = 6/d$) and $K = 150/36 \approx 4.2$ this is exactly the viscous term of Ergun's equation.
-A 2D bed of disks is more tortuous than a 3D packing, because the fluid cannot go *around* a particle in the
-third dimension. Its Kozeny constant is therefore larger, so we measure it.
-
-To check the solver independently, we also compute a **square array of cylinders**. For this geometry,
-accurate results exist: Sangani & Acrivos for dilute arrays, and Gebart's lubrication model (good to about 10 %) for dense ones.
+To check the solver independently, we also compute a **square array of cylinders**, for which accurate
+results exist: Sangani & Acrivos (dilute arrays) and Gebart's lubrication model (dense ones, good to
+about 10&#8239;%).
 """, code=r'''
 if disks:
     K2D = lbm.fit_kozeny_constant(k, eps, a_s)
@@ -270,12 +242,9 @@ for _e in (0.8, 0.5):
 
 dict(title="A tracer pulse", md=r"""
 To measure the **residence-time distribution** (RTD), a short pulse of tracer is released at the inlet
-($x = 0$). The tracer obeys the advection–diffusion equation
-
-$$\frac{\partial c}{\partial t} + \mathbf u\cdot\nabla c = D_m\nabla^2 c,$$
-
-which is solved with a second, five-velocity lattice (D2Q5) on the same grid. The tracer does not enter the
-particles, which are bounce-back walls for it too.
+($x = 0$). The tracer obeys the advection–diffusion equation and is solved with the second,
+five-velocity lattice (D2Q5) of Theory §8 on the same grid. The tracer does not enter the particles,
+which are bounce-back walls for it too.
 
 Two **detectors** record the flow-weighted (cup-mixing) concentration $\bar c = \sum u_x c / \sum u_x$ across
 the columns at $x = 2d$ and $x = L_x - 2d$.
@@ -302,29 +271,26 @@ figure([dict(type="scatter", x=tt.tolist(), y=c1.tolist(), name=f"detector x={x1
 '''),
 
 dict(title="RTD analysis: moments, dispersion and tanks in series", md=r"""
-Normalising a detector signal gives the RTD, $E(t) = \bar c(t)/\int \bar c\,\mathrm dt$. Its mean $\bar t$ and variance
-$\sigma^2$ are what models are fitted to.
+Normalising a detector signal gives the RTD, $E(t) = \bar c(t)/\int \bar c\,\mathrm dt$, whose mean
+$\bar t$ and variance $\sigma^2$ are what models are fitted to. Theory §9, Eq. (20) defines those
+moments and sets out the two corrections the moments routine applies: the exponential extrapolation
+of the long tail from fluid trapped behind particles, and the square-pulse correction for a pulse of
+width $t_p$ ($t_p/2$ on the mean, $t_p^2/12$ on the variance).
 
-- **Long tails** come from fluid trapped behind particles. The variance is very sensitive to them, so the
-  tail is extrapolated as an exponential beyond the last sample.
-- **Pulse correction:** a square pulse of width $t_p$ adds $t_p/2$ to the mean and $t_p^2/12$ to the variance.
-
-Between two planes inside the bed, the **axial dispersion model** gives
-
-$$\frac{\Delta\sigma^2}{\Delta\bar t^{\,2}} = \frac{2}{Pe},\qquad Pe = \frac{u\,\Delta\ell}{D_L},$$
-
-where $\Delta\ell$ is the separation of the two detector planes (not the lattice spacing $\Delta x$ of step 1),
-independent of what happens at the inlet and outlet. The **tanks-in-series** model with
-$N = \Delta\bar t^{\,2}/\Delta\sigma^2$ has the same variance. The plot compares the measured
-$E(\theta)$ at the second detector with both models, in dimensionless time $\theta = t/\bar t$.
+Between the two detector planes, the **axial dispersion model** and the **tanks-in-series** model are
+compared through the two-detector relations of Theory §9, Eq. (22), built on the detector separation
+$\Delta\ell$ (not the lattice spacing $\Delta x$ of step 1) and so independent of what happens at the
+inlet and outlet. The plot compares the measured $E(\theta)$ at the second detector with both models,
+in dimensionless time $\theta = t/\bar t$.
 """, code=r'''
 E1, m1, v1 = lbm.rtd_moments(tt, c1, pulse)
 E2, m2, v2 = lbm.rtd_moments(tt, c2, pulse)
-fit = lbm.fit_dispersion(m1, v1, m2, v2, x2 - x1)
+dl = x2 - x1
+fit = lbm.fit_dispersion(m1, v1, m2, v2, dl)
 print(f"detector 1: mean {m1:8.1f}  variance {v1:10.1f}")
 print(f"detector 2: mean {m2:8.1f}  variance {v2:10.1f}")
 print(f"interstitial velocity from the moments {fit['u']:.4f}  (imposed {u_int})")
-print(f"Pe = u dx / D_L = {fit['Pe']:.2f},  tanks in series N = {fit['N']:.2f}")
+print(f"Pe = u dl / D_L = {fit['Pe']:.2f},  tanks in series N = {fit['N']:.2f}")
 print(f"D_L = {fit['D_L']:.4f} = {fit['D_L'] / Dm:.1f} x D_m;  particle Peclet u d / D_L = {u_int * d_mean / fit['D_L']:.2f}")
 _th = tt / m2
 _tf = np.linspace(0.02, _th.max(), 300)
@@ -339,19 +305,17 @@ figure([dict(type="scatter", x=_th.tolist(), y=(E2 * m2).tolist(), name="LBM (de
 '''),
 
 dict(title="Back to physical units", md=r"""
-Dimensionless results carry over to a real bed by matching the groups. Take particles of diameter $d_p$ and a
-liquid of kinematic viscosity $\nu$ (water: $10^{-6}$ m²/s):
+Dimensionless results map onto a real bed by the group matching of Theory §6, Eq. (16), for particles
+of diameter $d_p$ in a liquid of kinematic viscosity $\nu$ (water: $10^{-6}$&#8239;m²/s):
 - **Permeability.** $k = (k/d^2)\,d_p^2$.
-- **Pressure gradient.** The pressure gradient for a superficial velocity $U_s$ is $\mu U_s/k$ while flow is creeping.
-- **Time.** One lattice step corresponds to $\Delta t = \nu_{\text{lattice}}\,\Delta x^2/\nu$.
-  The "viscous" matching is exact for creeping flow, where only $Re$ and $Pe$ matter, not the absolute speed.
+- **Pressure gradient.** The pressure gradient for a superficial velocity $U_s$ is $\mu U_s/k$
+  ($\mu$: dynamic viscosity) while flow is creeping.
+- **Time.** One lattice step corresponds to $\Delta t = \nu_{\text{lattice}}\,\Delta x^2/\nu$
+  ($\nu_{\text{lattice}}$: the lattice viscosity of step 1), exact for creeping flow, where only $Re$
+  and $Pe$ matter, not the absolute speed.
 
-At higher Reynolds numbers inertia adds Ergun's quadratic (Burke–Plummer) term, $1.75\,\rho U^2(1-\varepsilon)/(\varepsilon^3 d)$
-for spheres. The App tab's *Permeability* view sweeps $Re$ on the GPU to show that departure from Darcy's law.
-
-The calculation is now complete in Python. The panels that follow leave the calculation itself: the *WebGPU* panel
-shows the same algorithm as GPU kernels, *GPU vs Python* checks the two implementations against each other, and
-*Performance* measures their speed.
+At higher Reynolds numbers inertia adds Ergun's quadratic (Burke–Plummer) term (Theory §2). The App
+tab's *Permeability* view sweeps $Re$ on the GPU to show that departure from Darcy's law.
 """, code=r'''
 dp = p["d_p_mm"] * 1e-3
 nu_SI = p["nu_SI"]
@@ -360,9 +324,9 @@ dx = dp / d_mean
 dt = nu * dx ** 2 / nu_SI
 print(f"d_p = {dp * 1e3:g} mm:  k = {k_SI:.3e} m^2  ({k_SI / 9.869e-13:.0f} darcy)")
 print(f"lattice: dx = {dx * 1e6:.0f} um, dt = {dt * 1e3:.3f} ms per step")
-_U = 1e-3                                  # 1 mm/s superficial
-print(f"at U = 1 mm/s: dp/dx = {1000 * nu_SI * _U / k_SI:.0f} Pa/m (Darcy, rho = 1000 kg/m^3),"
-      f"  Re_p = {_U * dp / nu_SI:.1f}")
-print(f"Ergun (spheres, same eps): {lbm.ergun_gradient(_U, eps, dp, 1000 * nu_SI, 1000.0):.0f} Pa/m")
+_Us = 1e-3                                  # 1 mm/s superficial velocity U_s
+print(f"at U_s = 1 mm/s: dp/dx = {1000 * nu_SI * _Us / k_SI:.0f} Pa/m (Darcy, rho = 1000 kg/m^3),"
+      f"  Re_p = {_Us * dp / nu_SI:.1f}")
+print(f"Ergun (spheres, same eps): {lbm.ergun_gradient(_Us, eps, dp, 1000 * nu_SI, 1000.0):.0f} Pa/m")
 '''),
 ]

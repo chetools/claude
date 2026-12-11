@@ -329,9 +329,10 @@ def ergun_gradient(U, eps, d, mu, rho, A=150.0, B=1.75):
 
 def gebart_square(eps, d):
     """Gebart (1992): transverse permeability of a square array of cylinders,
-    k = C (sqrt(phi_max/phi) - 1)^(5/2) R^2, phi = 1 - eps, phi_max = pi/4."""
-    phi, R = 1.0 - eps, 0.5 * d
-    return 16.0 / (9.0 * np.pi * np.sqrt(2.0)) * (np.sqrt(np.pi / 4 / phi) - 1.0) ** 2.5 * R * R
+    k = C (sqrt(phi_max/phi) - 1)^(5/2) a^2, phi = 1 - eps, phi_max = pi/4,
+    with a = d/2 the cylinder radius."""
+    phi, a = 1.0 - eps, 0.5 * d
+    return 16.0 / (9.0 * np.pi * np.sqrt(2.0)) * (np.sqrt(np.pi / 4 / phi) - 1.0) ** 2.5 * a * a
 
 
 def sangani_acrivos_square(eps, d):
@@ -445,23 +446,24 @@ def rtd_moments(t, C, pulse=0.0, tail=True):
     return C / m0, mean - 0.5 * pulse, var - pulse * pulse / 12.0
 
 
-def fit_dispersion(mean1, var1, mean2, var2, dx):
+def fit_dispersion(mean1, var1, mean2, var2, dl):
     """Two-detector (moment difference) analysis of the axial dispersion model.
 
-    Between two planes inside the bed the dispersion model gives exactly
-    d(var)/d(mean)^2 = 2/Pe with Pe = u L / D_L, independent of the boundary
+    Between two planes inside the bed, separated by dl (the detector
+    separation), the dispersion model gives exactly
+    d(var)/d(mean)^2 = 2/Pe with Pe = u dl / D_L, independent of the boundary
     conditions at the ends.  Returns dict with the mean interstitial velocity,
     Peclet number, D_L and the equivalent number of tanks in series."""
     dt, dv = mean2 - mean1, var2 - var1
-    u = dx / dt
+    u = dl / dt
     Pe = 2.0 * dt * dt / dv
-    return dict(u=u, Pe=Pe, D_L=u * dx / Pe, N=dt * dt / dv, tau=dt, var=dv)
+    return dict(u=u, Pe=Pe, D_L=u * dl / Pe, N=dt * dt / dv, tau=dt, var=dv)
 
 
 def E_dispersion(theta, Pe):
     """Open-open axial-dispersion response to a delta input (dimensionless time)."""
     th = np.maximum(np.asarray(theta, dtype=float), 1e-12)
-    return np.sqrt(Pe / (4 * np.pi * th)) * np.exp(-Pe * (1 - th) ** 2 / (4 * th))
+    return np.sqrt(Pe / (4 * np.pi * th ** 3)) * np.exp(-Pe * (1 - th) ** 2 / (4 * th))
 
 
 def E_tanks(theta, N):

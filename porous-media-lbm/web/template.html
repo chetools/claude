@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Packed Bed on the GPU &mdash; Flow, Permeability &amp; RTD</title>
+<title>Packed Bed on the GPU: Flow, Permeability &amp; RTD</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <style>
 @@COUETTE_CSS@@
@@ -99,12 +99,12 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <option value="random">Random bed of disks, &epsilon; &asymp; 0.65</option>
       <option value="dense">Dense random bed, &epsilon; &asymp; 0.55</option>
       <option value="loose">Loose random bed, &epsilon; &asymp; 0.8</option>
-      <option value="poly">Polydisperse bed (&plusmn;45 % diameter)</option>
+      <option value="poly">Polydisperse bed (&plusmn;45&#8239;% diameter)</option>
       <option value="wall">Bed between two walls (wall channeling)</option>
       <option value="square">Square array of cylinders</option>
       <option value="staggered">Staggered array of cylinders</option>
       <option value="channel">Empty channel: Poiseuille &amp; Taylor&ndash;Aris</option>
-      <option value="big">Large bed, 1280 &times; 512 cells</option>
+      <option value="big">Large bed, 1280 &times; 512&#8239;cells</option>
       <option value="custom">Custom</option>
     </select></div>
   <div class="side-h">Bed</div>
@@ -148,7 +148,7 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <div class="field"><label for="in-nuSI">&nu; [m&sup2;/s]</label><input id="in-nuSI" type="number" step="1e-7" min="1e-9"></div>
       <div class="field"><label for="in-rhoSI">&rho; [kg/m&sup3;]</label><input id="in-rhoSI" type="number" step="10" min="0.01"></div>
     </div>
-    <div class="side-cap">Used only to express results in SI units (water at 20 &deg;C: &nu; = 10<sup>&minus;6</sup> m&sup2;/s).</div>
+    <div class="side-cap">Used only to express results in SI units (water at 20 &deg;C: &nu; = 10<sup>&minus;6</sup>&#8239;m&sup2;/s).</div>
   </details>
   <div class="side-foot">2D lattice-Boltzmann (D2Q9 TRT flow, D2Q5 tracer) running on your GPU through WebGPU.
     <span id="backend-pill" class="pill">starting&hellip;</span><br>Python (Pyodide) reference
@@ -158,13 +158,13 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
   <div id="fatal" class="err" hidden></div>
   <div id="app">
     <h1>Packed bed on the GPU: flow, permeability &amp; RTD</h1>
-    <p class="intro">A fluid flows through a bed of particles, and the design quantities of the bed &mdash; the pressure drop it
-    costs, the permeability that sets it, and the spread of residence times inside it &mdash; are normally taken from
+    <p class="intro">A fluid flows through a bed of particles, and the design quantities of the bed (the pressure drop it
+    costs, the permeability that sets it, and the spread of residence times inside it) are normally taken from
     correlations that average over the pores. This page computes the flow <b>inside the pores</b> instead, around every
     particle, with the lattice-Boltzmann method, and measures those quantities from the simulated field.</p>
     <p class="intro">The bed is a two-dimensional layer of disks. Flow enters from the left under a uniform driving force per
     unit volume that stands in for the pressure gradient; that gradient is the governing cost of a packed bed, because it is what the pump
-    must supply. A few wide, connected pores carry most of the flow (channeling), while narrow throats and the wakes
+    must supply. A few wide, connected pores take most of the flow (channeling), while narrow throats and the wakes
     behind particles are almost stagnant, and a tracer pulse released at the inlet comes out spread over a long tail.
     The Theory panel derives how the simulation produces the permeability, compares it with Darcy, Kozeny&ndash;Carman
     and Ergun, and obtains the residence-time distribution and the axial dispersion coefficient from the same field.</p>
@@ -172,8 +172,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
     &epsilon; &asymp; 0.65 and particle Reynolds number Re<sub>p</sub> = 1 (Re<sub>p</sub> is defined in Theory &sect;6,
     from the superficial velocity and the particle diameter). The metric cards settle on the bed's
     permeability, reported as k/d&sup2; (the permeability k, in units of the particle diameter d squared). Then change
-    one thing &mdash; set the <i>Preset</i> in the sidebar to <i>Dense random bed</i>
-    (&epsilon; &asymp; 0.55) &mdash; and watch k/d&sup2; fall as the pores narrow. The Theory panel explains what that
+    one thing, set the <i>Preset</i> in the sidebar to <i>Dense random bed</i>
+    (&epsilon; &asymp; 0.55), and watch k/d&sup2; fall as the pores narrow. The Theory panel explains what that
     number is and why it moves; the App panel is met again there in full, with sweeps over porosity and Reynolds number.</p>
     <div id="gpu-warn" class="warn" hidden></div>
     <div id="err" class="err" hidden></div>
@@ -239,13 +239,13 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
           <div class="chart" id="chart-F"></div>
         </div>
         <div id="rtd-table"></div>
-        <div class="note">The dispersion experiment for this view &mdash; raising <i>Pe<sub>m</sub></i> and watching
-        D<sub>L</sub>/D<sub>m</sub>, with the Taylor&ndash;Aris check in the empty-channel preset &mdash; is set in Theory &sect;11.</div>
+        <div class="note">The dispersion experiment for this view (raising <i>Pe<sub>m</sub></i> and watching
+        D<sub>L</sub>/D<sub>m</sub>, with the Taylor&ndash;Aris check in the empty-channel preset) is set in Theory &sect;11.</div>
       </section>
       <section id="sub-perm" class="spanel" hidden>
         <h3>Permeability vs porosity</h3>
         <p>Builds a series of beds with the current layout, seed and grid, runs each to steady creeping flow (Re<sub>p</sub> = 0.05,
-        &tau; = 1.5) and measures k. The Kozeny constant fitted to all beds shows how far the capillary-bundle picture holds.</p>
+        &tau; = 1.5) and measures k. The Kozeny constant fitted to all beds shows how far the capillary-bundle picture extends.</p>
         <div class="controls"><button class="btn primary" id="sw-eps-go">Run porosity sweep</button>
           <span class="status" id="sw-eps-status"></span></div>
         <label class="status" for="sw-eps-bar">Porosity sweep progress</label>
@@ -263,9 +263,6 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         <div class="chart" id="chart-re"></div>
         <p class="caption" id="sw-re-note"></p>
       </section>
-      <p class="note">The App measures; it does not explain its own arithmetic. The <b>Python (step by step)</b> panel takes the
-      same bed and the same equations and works through the reference implementation one step at a time, with the checks
-      that validate it.</p>
     </section>
 
     <!-- ============================== THEORY ============================== -->
@@ -287,7 +284,7 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         <p>The Python reference, <code>lbm.py</code>, explained one step at a time. Every output below was produced by actually
         running the cell (CPython, when this page was built, with the default inputs). Press <b>Run live</b> to re-execute all cells
         in your browser (Pyodide) with the bed and flow inputs from the sidebar. Plain numpy is far slower than the GPU, so the live run uses
-        a coarser grid (about 10 cells per diameter) of the same bed.</p>
+        a coarser grid (about 10&#8239;cells per diameter) of the same bed.</p>
         <div class="controls"><button class="btn primary" id="wt-live" disabled>Run live with my inputs</button>
           <a class="btn" href="@@MOLAB_URL@@" target="_blank" rel="noopener">Open editable notebook in MoLab</a>
           <span class="status" id="wt-status">Waiting for Python to load&hellip;</span></div>
@@ -312,16 +309,13 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         tracer dispersion in uniform flow, the moment analysis, and agreement with the page's JavaScript solver on the same bed.</p>
         @@PY_TEST@@
       </section>
-      <p class="note">The Python reference is the definition of the algorithm, and it is slow. The <b>WebGPU</b> panel shows the
-      same functions rewritten as GPU kernels, and states why that rewrite, and not a faster CPU, is what makes the live
-      simulation possible.</p>
     </section>
 
     <!-- ============================== WEBGPU ============================== -->
     <section id="panel-gpu" class="tpanel" hidden>
       <nav class="tabs" data-panels="gpanel">
         <button data-tab="sub-guide" class="active">WGSL for Python readers</button>
-        <button data-tab="sub-why">Why the GPU is fast here</button>
+        <button data-tab="sub-why">GPU performance</button>
         <button data-tab="sub-wgsl">lbm.wgsl (compute)</button>
         <button data-tab="sub-render">render.wgsl &amp; gpu.js</button>
       </nav>
@@ -347,22 +341,18 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
         @@RENDER_SRC@@
         @@GPUJS_SRC@@
       </section>
-      <p class="note">Two implementations of one algorithm invite one question: do they agree? The <b>GPU vs Python</b> panel runs
-      the same case in both and compares the fields cell by cell.</p>
     </section>
 
     <!-- ============================== COMPARE ============================== -->
     <section id="panel-compare" class="tpanel" hidden>
       <p>Runs the <b>same case</b> twice: once with the GPU shaders (in 32-bit floats) and once with <code>lbm.py</code> in Python
       (numpy, 64-bit floats, running in your browser). The case uses the current sidebar bed on a coarse grid of about 12k cells, 600 flow
-      steps from rest, then 400 steps of a tracer pulse. The bed comes from the same random seed in both languages,
+      steps from rest, then 400&#8239;steps of a tracer pulse. The bed comes from the same random seed in both languages,
       so the masks must be identical cell by cell. The fields should then agree to float32 round-off.</p>
       <div class="controls"><button class="btn primary" id="cmp-go" disabled>Compare at current inputs</button>
         <span class="status" id="cmp-status">Waiting for Python to load&hellip;</span></div>
       <div id="cmp-table"></div>
       <div class="chart" id="chart-cmp"></div>
-      <p class="note">Agreement settles correctness; it does not settle speed. The <b>Performance</b> panel races the same three
-      implementations on identical work and converts the result into the memory bandwidth that limits them all.</p>
     </section>
 
     <!-- ============================== PERFORMANCE ============================== -->
@@ -370,7 +360,7 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       <p>A race on identical work: the current bed and grid, flow + tracer, for about 2.5 seconds each. The contestants are the WebGPU
       shaders, the same algorithm in plain JavaScript on one CPU core, and the numpy reference (in Pyodide, i.e. WebAssembly). The animation
       pauses during the race.</p>
-      <div class="controls"><button class="btn primary" id="race-go">Run the race (&asymp; 8 s)</button>
+      <div class="controls"><button class="btn primary" id="race-go">Run the race (&asymp; 8&#8239;s)</button>
         <span class="status" id="race-status">Python loads in the background; without it the race has two contestants.</span></div>
       <label class="status" for="race-bar">Race progress</label>
       <progress class="progress" id="race-bar" max="1" value="0"></progress>
@@ -382,8 +372,8 @@ td.pass{color:#1a7f37;font-weight:600}td.fail{color:#cf222e;font-weight:600}
       </div>
       <div class="chart" id="chart-race"></div>
       <p class="caption" id="race-bw"></p>
-      <div class="note">MLUPS = million lattice-cell updates per second. A desktop GPU typically reaches 1,000&ndash;5,000 MLUPS for this
-      kernel, an integrated laptop GPU a few hundred, and a single CPU core 10&ndash;40 &mdash; typical measured values, below
+      <div class="note">MLUPS = million lattice-cell updates per second. A desktop GPU typically reaches 1,000&ndash;5,000&#8239;MLUPS for this
+      kernel, an integrated laptop GPU a few hundred, and a single CPU core 10&ndash;40. These are typical measured values, below
       the bandwidth ceilings tabulated in the <i>WebGPU</i> panel, which also explains why the gap exists.</div>
     </section>
   </div>
