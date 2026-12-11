@@ -31,7 +31,7 @@ measures this.
 ### 3. The Rust features that make the difference
 
 **Zero-cost generics.** `rate<T: Real>` is compiled separately for `f64` and `Dual<f64>`, and
-each version is specialized and inlined. Automatic differentiation therefore costs only the extra
+each version is specialized and inlined. Automatic differentiation costs only the extra
 arithmetic, about 2–3×, with no dispatch and no object allocation:
 
 ```rust
@@ -63,10 +63,10 @@ general LAPACK interface. Both are $O(N)$; the Rust version simply does less wor
 them through a `Float64Array` *view*, with no serialization or copying.
 
 **Parallelism.** Every point of a sensitivity map is an independent solve. The page runs one
-WASM instance per CPU core in **Web Workers**, giving another factor equal to your number of cores.
+WASM instance per CPU core in **Web Workers**, giving another factor equal to the number of cores.
 Python in Pyodide is single-threaded.
 
-### 4. Measured on your machine
+### 4. Measured values
 
 <div id="micro-panel"></div>
 

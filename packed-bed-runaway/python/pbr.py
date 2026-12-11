@@ -79,7 +79,7 @@ def groups_from_dimensional(q):
       Da      = reaction rate at the inlet / convective throughput.
       a_m,a_h = radial dispersion of mass / heat relative to axial convection,
                 over the full bed length (L/R^2 scaling).
-      Bi      = wall heat-transfer resistance vs radial conduction resistance.
+      Bi      = radial conduction resistance relative to wall heat-transfer resistance, alpha_w R / lambda_er.
       St      = heat removal of the 1D model, 2 U L / (R G cp), with the
                 standard 1D overall coefficient 1/U = 1/alpha_w + R/(4 lambda_er).
       theta_w = coolant temperature on the theta scale (0 if T_c = T_in).
@@ -249,7 +249,7 @@ def w_banded(y, gr, grid, one_d, hd):
 # 4. Adaptive Rosenbrock 2(3) integration (ode23s)
 # --------------------------------------------------------------------------
 
-def hermite_peak(xs, ys, ms):
+def hermite_peak(xs, ys, ms, ids=None):
     """Hot-spot peak from the accepted steps.
 
     Between two accepted steps we know the values ys *and* the slopes
@@ -263,6 +263,8 @@ def hermite_peak(xs, ys, ms):
     best = (ys[k], xs[k])
     for j in (k - 1, k):
         if j < 0 or j + 1 >= len(ys):
+            continue
+        if ids is not None and ids[j] != ids[j + 1]:
             continue
         h = xs[j + 1] - xs[j]
         y0, y1, m0, m1 = ys[j], ys[j + 1], h * ms[j], h * ms[j + 1]
@@ -309,6 +311,7 @@ def integrate(gr, n=30, rtol=1e-5, atol=1e-8, h0=1e-4, hmax=0.05, one_d=False,
     n_rhs = 1
     xs, ys = [0.0], [y.copy()] if record else None
     peak_xi, peak_th, peak_m = [0.0], [0.0], [f0[1]]   # hottest cell: value, slope
+    peak_i = [0]                                       # hottest cell index
     ok = True
     while xi < 1.0:
         if steps + rejected > max_steps:
@@ -339,13 +342,14 @@ def integrate(gr, n=30, rtol=1e-5, atol=1e-8, h0=1e-4, hmax=0.05, one_d=False,
             peak_xi.append(xi)
             peak_th.append(y[2 * ib + 1])
             peak_m.append(f0[2 * ib + 1])
+            peak_i.append(ib)
         else:
             rejected += 1
         h *= 5.0 if err == 0.0 else min(5.0, max(0.2, 0.8 * err ** (-1.0 / 3.0)))
         if h < 1e-15 * max(xi, 1e-3):
             ok = False
             break
-    th_star, xi_star = hermite_peak(np.array(peak_xi), np.array(peak_th), np.array(peak_m))
+    th_star, xi_star = hermite_peak(np.array(peak_xi), np.array(peak_th), np.array(peak_m), peak_i)
     out = dict(theta_star=th_star, xi_star=xi_star, y_out=y, steps=steps,
                rejected=rejected, n_rhs=n_rhs, ok=ok, grid=grid)
     if record:
@@ -369,7 +373,7 @@ def integrate_bdf(gr, n=30, rtol=1e-8, atol=1e-10, one_d=False):
     cols = np.arange(sol.t.size)
     peak = sol.y[2 * ib + 1, cols]
     slope = np.array([rhs(sol.y[:, j], gr, grid, one_d)[2 * ib[j] + 1] for j in cols])
-    th_star, xi_star = hermite_peak(sol.t, peak, slope)
+    th_star, xi_star = hermite_peak(sol.t, peak, slope, ib)
     return dict(theta_star=th_star, xi_star=xi_star, y_out=sol.y[:, -1],
                 steps=sol.t.size - 1, n_rhs=sol.nfev, xi=sol.t, Y=sol.y.T,
                 ok=sol.success, grid=grid)

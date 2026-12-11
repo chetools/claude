@@ -8,6 +8,7 @@ const P = {T_IN: 0, T_C: 1, P0: 2, DT: 3, L: 4, G: 5, LAM: 6, AW: 7, DER: 8, ER:
   LNA: 10, DH: 11, RHOB: 12, CP: 13, MM: 14, PO2: 15, RHOG: 16};
 const GI = {GAMMA: 0, S: 1, DA: 2, AM: 3, AH: 4, BI: 5, ST: 6, THW: 7};
 const TIED_T = 100;
+const TIED_G = 101;
 const PLOT_CFG = {responsive: true, displaylogo: false};
 const C = {red: '#ff4b4b', blue: '#1f77b4', dark: '#31333f', grey: '#808495', orange: '#ff7f0e',
   green: '#2ca02c', purple: '#9467bd'};
@@ -261,11 +262,15 @@ function renderHotSpot(v, q) {
   $('m-s-sub').textContent = `1D model: ${fmt(s1[2], 2)} · by automatic differentiation`;
   if (!r2.ok) showErr('The 2D solver did not reach the outlet (step-size collapse); results are partial.');
   const Tad = q[P.T_IN] + g[GI.S] * q[P.T_IN] / g[GI.GAMMA];
+  const zmax = Math.min(L, Math.max(4 * r2.xiStar * L, 0.5));
   $('hot-note').innerHTML = (r2.iStar === 0
     ? 'The hot spot sits on the axis: heat released there has to be conducted across the packing before the coolant can take it away. '
     : `The hottest point has moved <b>off the axis</b> (r/R ≈ ${fmt((r2.iStar + 0.5) / N, 2)}): in runaway the axis ignites first, ` +
       'and the reaction front then sweeps outward into an annulus that conduction has already preheated while it still holds fresh feed. ') +
     `For reference, the adiabatic temperature (complete conversion, no cooling) is ${fmt(Tad, 0)} K. ` +
+    (zmax < L - 1e-6
+      ? `The temperature and axial-profile charts show the first ${fmt(zmax, 2)} m of the tube; the rest is outside the window. `
+      : `(the full ${fmt(L, 1)} m tube). `) +
     'The tube is drawn mirrored about its axis (r &lt; 0 is the other half). Drag on a chart to zoom; double-click to reset.';
   // ---- groups caption
   const [gm, S, Da, am, ah, Bi, St] = g;
@@ -279,9 +284,11 @@ function renderHotSpot(v, q) {
     rr.push((j < N ? -1 : 1) * (c + 0.5) / N * R * 100);
   }
   const mirror = (F) => rr.map((_, j) => { const c = j < N ? N - 1 - j : j - N; return F.map((row) => row[c]); });
-  const hs = {x: [r2.xiStar * L], y: [0], mode: 'markers', name: 'hot spot', showlegend: false,
+  const rStarCm = r2.iStar === 0 ? 0 : ((r2.iStar + 0.5) / N) * R * 100;
+  const hsX = r2.iStar === 0 ? [r2.xiStar * L] : [r2.xiStar * L, r2.xiStar * L];
+  const hsY = r2.iStar === 0 ? [0] : [rStarCm, -rStarCm];
+  const hs = {x: hsX, y: hsY, mode: 'markers', name: 'hot spot', showlegend: false,
     marker: {symbol: 'x', size: 11, color: '#fff', line: {width: 2, color: C.dark}}};
-  const zmax = Math.min(L, Math.max(4 * r2.xiStar * L, 0.5));
   Plotly.react('chart-T', [
     {type: 'heatmap', x: z, y: rr, z: mirror(r2.T), colorscale: 'Inferno', colorbar: {title: {text: 'T [K]'}, thickness: 14},
       hovertemplate: 'z=%{x:.3f} m<br>r=%{y:.2f} cm<br>T=%{z:.1f} K<extra></extra>'}, hs],
@@ -339,8 +346,9 @@ async function computeSweep() {
   const tied = key === 'Tc' && v.tie;
   const cur = q[sp.idx];
   const phis = sp.mult ? logspace(cur * Math.min(lo, hi), cur * Math.max(lo, hi), n) : linspace(cur + lo, cur + hi, n);
-  const which = tied ? TIED_T : sp.idx;
-  const mk = (phi) => { const qq = [...q]; qq[sp.idx] = phi; if (tied) qq[P.T_IN] = phi; return qq; };
+  const which = tied ? TIED_T : (key === 'G' ? TIED_G : sp.idx);
+  const mk = (phi) => { const qq = [...q]; qq[sp.idx] = phi; if (tied) qq[P.T_IN] = phi;
+    if (key === 'G') qq[P.DER] = (phi / qq[P.RHOG]) * (v.dp / 1000) / v.Pem; return qq; };
   const jobs = [];
   for (const phi of phis) for (const oneD of [false, true]) jobs.push({fn: 'sensDim', q: mk(phi), c: buildCfg(v, oneD), which});
   $('sw-note').textContent = 'Computing…';
@@ -369,7 +377,9 @@ async function computeSweep() {
     yaxis: {title: '|s|', type: 'log'}, shapes}), PLOT_CFG);
   const fx = (x) => fmtG(sp.disp(x), 4);
   $('sw-note').textContent = `Dotted line: current value (${fx(cur)}). Where |s| shoots up, a small change in the input ` +
-    'moves the hot spot by a large amount. The 2D model gets there before the 1D model: its hot core is not seen by the 1D average.';
+    'moves the hot spot by a large amount. The 2D model gets there before the 1D model: its hot core is not seen by the 1D average.' +
+    (key === 'G' ? ' For the mass-flux sweep the radial mass Peclet number Pe_mr is held fixed, so D_er varies in ' +
+      'proportion to G; lambda_er and alpha_w are held fixed as well.' : '');
 }
 
 // ---------------------------------------------------------------- sensitivity map

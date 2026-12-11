@@ -487,7 +487,7 @@ pub struct Run<T> {
 /// so moving the location changes the peak only to second order
 /// (envelope theorem) and the derivative part stays exact.
 /// `xs` shape (K,), `ys`/`ms` = values/slopes of the hottest cell, shape (K,).
-pub fn hermite_peak<T: Real>(xs: &[f64], ys: &[T], ms: &[T]) -> (T, f64) {
+pub fn hermite_peak<T: Real>(xs: &[f64], ys: &[T], ms: &[T], ids: &[usize]) -> (T, f64) {
     let mut k = 0;
     for i in 1..ys.len() {
         if ys[i].val() > ys[k].val() {
@@ -496,7 +496,7 @@ pub fn hermite_peak<T: Real>(xs: &[f64], ys: &[T], ms: &[T]) -> (T, f64) {
     }
     let mut best = (ys[k], xs[k]);
     for j in [k.wrapping_sub(1), k] {
-        if j == usize::MAX || j + 1 >= ys.len() {
+        if j == usize::MAX || j + 1 >= ys.len() || ids[j] != ids[j + 1] {
             continue;
         }
         let h = xs[j + 1] - xs[j];
@@ -666,7 +666,7 @@ pub fn integrate<T: Real>(
             break;
         }
     }
-    let (theta_star, xi_star) = hermite_peak(&peak_xi, &peak_th, &peak_m);
+    let (theta_star, xi_star) = hermite_peak(&peak_xi, &peak_th, &peak_m, &peak_i);
     let mut k = 0;
     for i in 1..peak_th.len() {
         if peak_th[i].val() > peak_th[k].val() {
@@ -683,6 +683,10 @@ pub fn integrate<T: Real>(
 /// `which` value meaning "inlet and coolant temperature together" (T_in = T_c).
 pub const TIED_T: usize = 100;
 
+/// `which` value meaning "mass flux G with Pe_mr held constant": G is seeded
+/// with 1 and D_er with D_er / G, since D_er = (G / rho_g) d_p / Pe_mr.
+pub const TIED_G: usize = 101;
+
 /// Normalised sensitivity of the hot-spot temperature to input `which`:
 ///   s = (phi / T*) dT*/dphi
 /// computed in ONE integration with dual numbers (phi seeded with d = 1).
@@ -690,15 +694,20 @@ pub const TIED_T: usize = 100;
 /// Returns (T*, dT*/dphi, s, run statistics).
 pub fn sensitivity_dimensional(q: &[f64], cfg: &Config, which: usize) -> (f64, f64, f64, Run<Dual<f64>>) {
     let seeded = |i: usize| i == which || (which == TIED_T && (i == p::T_IN || i == p::T_C));
+    let seed = |i: usize| {
+        if which == TIED_G {
+            if i == p::G { 1.0 } else if i == p::DER { q[p::DER] / q[p::G] } else { 0.0 }
+        } else if seeded(i) { 1.0 } else { 0.0 }
+    };
     let qd: Vec<Dual<f64>> = q
         .iter()
         .enumerate()
-        .map(|(i, &v)| Dual::new(v, if seeded(i) { 1.0 } else { 0.0 }))
+        .map(|(i, &v)| Dual::new(v, seed(i)))
         .collect();
     let (gr, t0) = groups_from_dimensional(&qd);
     let run = integrate(&gr, cfg, |_, _| {});
     let tstar = t0 * (Dual::cst(1.0) + run.theta_star / gr.gamma);
-    let phi = q[if which == TIED_T { p::T_IN } else { which }];
+    let phi = q[if which == TIED_T { p::T_IN } else if which == TIED_G { p::G } else { which }];
     let s = phi / tstar.v * tstar.d;
     (tstar.v, tstar.d, s, run)
 }

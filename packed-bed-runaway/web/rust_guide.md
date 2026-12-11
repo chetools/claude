@@ -28,7 +28,7 @@ source code is compiled **twice**:
 
 Python achieves something similar with duck typing, but decides at *run time* on every operation. Rust
 decides at *compile time* and generates specialized machine code for each type
-(*monomorphization*). The generic code is therefore as fast as hand-written code.
+(*monomorphization*). The generic code is as fast as hand-written code.
 
 ### 3. Traits: `trait Real`
 

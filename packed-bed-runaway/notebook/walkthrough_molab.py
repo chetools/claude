@@ -129,7 +129,7 @@ def _():
           Da      = reaction rate at the inlet / convective throughput.
           a_m,a_h = radial dispersion of mass / heat relative to axial convection,
                     over the full bed length (L/R^2 scaling).
-          Bi      = wall heat-transfer resistance vs radial conduction resistance.
+          Bi      = radial conduction resistance relative to wall heat-transfer resistance, alpha_w R / lambda_er.
           St      = heat removal of the 1D model, 2 U L / (R G cp), with the
                     standard 1D overall coefficient 1/U = 1/alpha_w + R/(4 lambda_er).
           theta_w = coolant temperature on the theta scale (0 if T_c = T_in).
@@ -299,7 +299,7 @@ def _():
     # 4. Adaptive Rosenbrock 2(3) integration (ode23s)
     # --------------------------------------------------------------------------
 
-    def hermite_peak(xs, ys, ms):
+    def hermite_peak(xs, ys, ms, ids=None):
         """Hot-spot peak from the accepted steps.
 
         Between two accepted steps we know the values ys *and* the slopes
@@ -313,6 +313,8 @@ def _():
         best = (ys[k], xs[k])
         for j in (k - 1, k):
             if j < 0 or j + 1 >= len(ys):
+                continue
+            if ids is not None and ids[j] != ids[j + 1]:
                 continue
             h = xs[j + 1] - xs[j]
             y0, y1, m0, m1 = ys[j], ys[j + 1], h * ms[j], h * ms[j + 1]
@@ -359,6 +361,7 @@ def _():
         n_rhs = 1
         xs, ys = [0.0], [y.copy()] if record else None
         peak_xi, peak_th, peak_m = [0.0], [0.0], [f0[1]]   # hottest cell: value, slope
+        peak_i = [0]                                       # hottest cell index
         ok = True
         while xi < 1.0:
             if steps + rejected > max_steps:
@@ -389,13 +392,14 @@ def _():
                 peak_xi.append(xi)
                 peak_th.append(y[2 * ib + 1])
                 peak_m.append(f0[2 * ib + 1])
+                peak_i.append(ib)
             else:
                 rejected += 1
             h *= 5.0 if err == 0.0 else min(5.0, max(0.2, 0.8 * err ** (-1.0 / 3.0)))
             if h < 1e-15 * max(xi, 1e-3):
                 ok = False
                 break
-        th_star, xi_star = hermite_peak(np.array(peak_xi), np.array(peak_th), np.array(peak_m))
+        th_star, xi_star = hermite_peak(np.array(peak_xi), np.array(peak_th), np.array(peak_m), peak_i)
         out = dict(theta_star=th_star, xi_star=xi_star, y_out=y, steps=steps,
                    rejected=rejected, n_rhs=n_rhs, ok=ok, grid=grid)
         if record:
@@ -419,7 +423,7 @@ def _():
         cols = np.arange(sol.t.size)
         peak = sol.y[2 * ib + 1, cols]
         slope = np.array([rhs(sol.y[:, j], gr, grid, one_d)[2 * ib[j] + 1] for j in cols])
-        th_star, xi_star = hermite_peak(sol.t, peak, slope)
+        th_star, xi_star = hermite_peak(sol.t, peak, slope, ib)
         return dict(theta_star=th_star, xi_star=xi_star, y_out=sol.y[:, -1],
                     steps=sol.t.size - 1, n_rhs=sol.nfev, xi=sol.t, Y=sol.y.T,
                     ok=sol.success, grid=grid)
@@ -773,7 +777,7 @@ def _(mo):
     The 2D field shows what a 1D model cannot: the axis is far hotter than the wall region,
     because heat produced at the centre must be **conducted across the bed** before the coolant can
     remove it. The radial profile at the hot spot is close to a parabola, the shape behind the
-    $R/(4\lambda_{er})$ term of the 1D–2D link.
+    $R/(4\lambda_{er})$ term of the 1D–2D link (Theory §4).
     """)
     return
 
@@ -815,7 +819,7 @@ def _(T0, gr, pbr, q, run):
     for _name, _r in [("Rosenbrock rtol=1e-5", run), ("Rosenbrock rtol=1e-9", ref), ("scipy BDF  rtol=1e-9", bdf)]:
         print(f"{_name}:  T* = {pbr.to_kelvin(_r['theta_star'], gr, T0):.4f} K   "
               f"z* = {_r['xi_star']*q['L']:.4f} m   steps = {_r['steps']}")
-    print("outlet conversion (cup-mixing):", round(pbr.cup_mixing(ref["y_out"], ref["grid"]), 5))
+    print("outlet conversion (cup-mixing, Theory §4):", round(pbr.cup_mixing(ref["y_out"], ref["grid"]), 5))
     return (bdf, ref,)
 
 
@@ -824,9 +828,9 @@ def _(mo):
     mo.md(r"""
     ## Step 12: 2D versus 1D
 
-    The 1D model sees one cross-sectional average temperature and lumps all resistance into
+    The 1D model of Theory §4 sees one cross-sectional average temperature and lumps all resistance into
     $1/U = 1/\alpha_w + R/(4\lambda_{er})$. Its hot spot is milder than the axis temperature of the
-    2D model, and it also predicts runaway later. Designing with the 1D model alone is therefore
+    2D model, and it also predicts runaway later. Designing with the 1D model alone is
     **non-conservative** for wide tubes.
     """)
     return
@@ -850,7 +854,7 @@ def _(mo):
     - a **large $h$** sees the curvature of $T^*(\phi)$ (truncation error, which falls like $h^2$);
     - a **small $h$** divides solver noise of relative size about rtol by $h$ (that error grows like $1/h$).
 
-    The error curve is therefore V-shaped, and near runaway, where it matters most, the
+    The error curve is V-shaped, and near runaway, where it matters most, the
     good window narrows. The Rust code avoids the choice entirely with automatic
     differentiation (Theory §8).
     """)
@@ -873,7 +877,7 @@ def _(make_fig, np, pbr, q):
 @app.cell
 def _(mo):
     mo.md(r"""
-    ## Step 14: Sweeping the feed: how sensitive is the hot spot?
+    ## Step 14: Feed-pressure sweep and hot-spot sensitivity
 
     Sweep the feed partial pressure $p_0$ and compute the hot-spot temperature $T^*$ and its
     normalized sensitivity $s$ at each value. At low feed the hot spot responds gently. Over a narrow

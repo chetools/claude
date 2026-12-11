@@ -186,7 +186,7 @@ dict(title="The temperature field", md=r"""
 The 2D field shows what a 1D model cannot: the axis is far hotter than the wall region,
 because heat produced at the centre must be **conducted across the bed** before the coolant can
 remove it. The radial profile at the hot spot is close to a parabola, the shape behind the
-$R/(4\lambda_{er})$ term of the 1D–2D link.
+$R/(4\lambda_{er})$ term of the 1D–2D link (Theory §4).
 """, code=r'''
 k_hot = int(np.argmin(np.abs(run["xi"] - run["xi_star"])))
 rr = np.concatenate([-grid.rho[::-1], grid.rho]) * q["d_t"] / 2 * 100     # cm, mirrored
@@ -212,13 +212,13 @@ bdf = pbr.integrate_bdf(gr, rtol=1e-9, atol=1e-12)
 for _name, _r in [("Rosenbrock rtol=1e-5", run), ("Rosenbrock rtol=1e-9", ref), ("scipy BDF  rtol=1e-9", bdf)]:
     print(f"{_name}:  T* = {pbr.to_kelvin(_r['theta_star'], gr, T0):.4f} K   "
           f"z* = {_r['xi_star']*q['L']:.4f} m   steps = {_r['steps']}")
-print("outlet conversion (cup-mixing):", round(pbr.cup_mixing(ref["y_out"], ref["grid"]), 5))
+print("outlet conversion (cup-mixing, Theory §4):", round(pbr.cup_mixing(ref["y_out"], ref["grid"]), 5))
 '''),
 
 dict(title="2D versus 1D", md=r"""
-The 1D model sees one cross-sectional average temperature and lumps all resistance into
+The 1D model of Theory §4 sees one cross-sectional average temperature and lumps all resistance into
 $1/U = 1/\alpha_w + R/(4\lambda_{er})$. Its hot spot is milder than the axis temperature of the
-2D model, and it also predicts runaway later. Designing with the 1D model alone is therefore
+2D model, and it also predicts runaway later. Designing with the 1D model alone is
 **non-conservative** for wide tubes.
 """, code=r'''
 one = pbr.integrate(gr, one_d=True, rtol=1e-8, atol=1e-11)
@@ -232,7 +232,7 @@ solves per parameter. Choosing the step $h$ is the catch:
 - a **large $h$** sees the curvature of $T^*(\phi)$ (truncation error, which falls like $h^2$);
 - a **small $h$** divides solver noise of relative size about rtol by $h$ (that error grows like $1/h$).
 
-The error curve is therefore V-shaped, and near runaway, where it matters most, the
+The error curve is V-shaped, and near runaway, where it matters most, the
 good window narrows. The Rust code avoids the choice entirely with automatic
 differentiation (Theory §8).
 """, code=r'''
@@ -245,7 +245,7 @@ figure([dict(x=hs, y=np.abs(np.array(ss) - s_ref) + 1e-16, mode="lines+markers",
        xaxis=dict(title="relative step h", type="log"), yaxis=dict(title="|s_FD - s_ref|", type="log"))
 '''),
 
-dict(title="Sweeping the feed: how sensitive is the hot spot?", md=r"""
+dict(title="Feed-pressure sweep and hot-spot sensitivity", md=r"""
 Sweep the feed partial pressure $p_0$ and compute the hot-spot temperature $T^*$ and its
 normalized sensitivity $s$ at each value. At low feed the hot spot responds gently. Over a narrow
 band of $p_0$, a few percent more feed moves the hot spot by hundreds of kelvin, and $|s|$

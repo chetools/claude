@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Packed-Bed Reactor &mdash; Hot Spots &amp; Runaway</title>
+<title>Packed-Bed Reactor: Hot Spots and Runaway</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <style>
 @@COUETTE_CSS@@
@@ -140,9 +140,12 @@ details.wt-src summary{cursor:pointer;color:var(--muted);font-size:.88rem}
   <div id="app">
     <h1>Packed-bed reactor: hot spots &amp; runaway</h1>
     <p class="intro">A wall-cooled catalytic tube (o-xylene &rarr; phthalic anhydride, Froment's data)
-    modelled in 2D (radial + axial) and solved by the method of lines. The hot spot is mapped together with
-    its <b>parametric sensitivity</b>: how strongly the hot-spot temperature responds to small changes
-    in the inputs, which is what makes runaway so abrupt. Rust (compiled to
+    modelled in 2D (radial + axial) and solved by the method of lines. The first look is the hot spot:
+    its temperature T* in kelvin (K), its position, and its <b>parametric sensitivity</b> to the feed
+    partial pressure p&#8320; in atmospheres (atm), written s(T*; p&#8320;) = (p&#8320;/T*)&thinsp;&part;T*/&part;p&#8320;,
+    the fractional change in T* per fractional change in p&#8320;. Where s(T*; p&#8320;) is large, a small
+    change in the feed moves the hot spot by a large amount, and that growth in s(T*; p&#8320;) is the
+    quantitative form of runaway. Rust (compiled to
     WebAssembly) does the fast computing; a Python/numpy/scipy reference confirms it.</p>
     <div id="err" class="err" hidden></div>
     <div class="metrics">
