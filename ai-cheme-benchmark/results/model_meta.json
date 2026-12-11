@@ -298,7 +298,7 @@
   "release_date": "2025-05",
   "params": "671B (37B active)",
   "params_official": true,
-  "params_source": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+  "params_source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528",
   "reasoning": true,
   "price_in_per_M": 0.5,
   "price_out_per_M": 2.15,

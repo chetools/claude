@@ -42,7 +42,7 @@ sys.path.insert(0, PYDIR)
 from error_types import TYPES, RULES                                # noqa: E402
 from rubric import POINTS                                    # noqa: E402
 
-TITLE = "AI models on ChemE problems"
+TITLE = "AI models on chemical-engineering problems"
 PAGE_NAME = "ai-cheme-benchmark-standalone.html"
 NOTEBOOK_NAME = "solutions_molab.py"
 MOLAB_URL = "https://molab.marimo.io/github/chetools/claude/blob/gh-pages/ai-cheme-benchmark/solutions_molab.py"
@@ -437,9 +437,15 @@ def resp_id(pid, mid):
     return f"r-{pid}-" + re.sub(r"[^a-z0-9]+", "-", mid.lower()).strip("-")
 
 
+ERR_GLOSS = {"method": "approach cannot give the answer", "formula": "right approach, wrong formula",
+             "numerical": "right method, wrong number", "units": "unit conversion wrong or missing",
+             "incomplete": "part missing or without basis", "interpretation": "question or data misread"}
+
+
 def error_legend():
-    items = "".join(f'<li><span class="etag e-{k}">{esc(ERR_SHORT[k])}</span> <strong>{esc(v[0])}</strong>: {esc(v[1])}</li>'
-                    for k, v in TYPES.items())
+    """Short glosses only; the full definitions are stated once, in the Methodology tab."""
+    items = "".join(f'<li><span class="etag e-{k}">{esc(ERR_SHORT[k])}</span> <strong>{esc(v[0])}</strong>: '
+                    f'{esc(ERR_GLOSS[k])}</li>' for k, v in TYPES.items())
     return f'<ul class="elegend">{items}</ul>'
 
 
@@ -478,7 +484,7 @@ def error_grid(p, models, by_pr):
             '<p class="caption">Each cell is one part of the problem: a tick for full marks, otherwise the type of the main '
             'mistake with points earned / available. Hover over a cell for the note, or click it to open the '
             'model\'s reply at that note. '
-            'A part that only repeats an earlier wrong value carries the type of the original mistake.</p>')
+            'A part that only repeats an earlier wrong value takes the type of the original mistake.</p>')
 
 
 def error_chips(r, rid):
@@ -489,6 +495,42 @@ def error_chips(r, rid):
                   f'<span class="etag e-{e["type"]}">({esc(k)}) {esc(ERR_SHORT[e["type"]])}</span> {esc(e["note"])}</li>'
                   for k, e in sorted(errs.items()))
     return f'<ul class="elist">{lis}</ul>'
+
+
+# Human-readable labels and SI units for the reference-answer tables, keyed by (problem, part key of
+# results/reference.json). A key missing here fails the build, so no raw dict key or missing unit can ship.
+REF_LABELS = {
+    ("P03", "c_direction"): "(c) direction", ("P13", "c_direction"): "(c) direction",
+    ("P07", "d_Kc"): "(d) K<sub>c</sub>", ("P07", "d_tauI"): "(d) τ<sub>I</sub>",
+    ("P14", "b_Ku"): "(b) K<sub>u</sub>", ("P14", "b_Pu"): "(b) P<sub>u</sub>",
+    ("P14", "c_Kc"): "(c) K<sub>c</sub>", ("P14", "c_tauI"): "(c) τ<sub>I</sub>",
+    ("P14", "c_tauD"): "(c) τ<sub>D</sub>", ("P14", "d_GM"): "(d) GM",
+    ("P14", "d_wpc"): "(d) ω<sub>pc</sub>", ("P14", "e_PM"): "(e) PM",
+    ("P14", "e_wgc"): "(e) ω<sub>gc</sub>", ("P14", "f_Ms"): "(f) M<sub>s</sub>",
+    ("P14", "f_w"): "(f) ω",
+}
+REF_UNITS = {
+    ("P01", "a"): "—", ("P01", "b"): "—", ("P01", "c"): "kPa",
+    ("P02", "a"): "—", ("P02", "b"): "—", ("P02", "c"): "m", ("P02", "d"): "kW",
+    ("P03", "a"): "m", ("P03", "b"): "L/s", ("P03", "c"): "L/s", ("P03", "c_direction"): "—", ("P03", "d"): "L/s",
+    ("P04", "a"): "kg/s", ("P04", "b"): "—", ("P04", "c"): "—", ("P04", "d"): "m/s",
+    ("P05", "a"): "—", ("P05", "b"): "—", ("P05", "c"): "min",
+    ("P06", "a"): "—", ("P06", "b"): "\u202f%", ("P06", "c"): "min", ("P06", "d"): "—", ("P06", "e"): "—",
+    ("P07", "a"): "rad/min", ("P07", "b"): "—", ("P07", "c"): "min", ("P07", "d_Kc"): "—",
+    ("P07", "d_tauI"): "min", ("P07", "e"): "—", ("P07", "f"): "°",
+    ("P08", "a"): "—", ("P08", "b"): "rad/min", ("P08", "c"): "—",
+    ("P09", "a"): "stages", ("P09", "b"): "—",
+    ("P10", "a"): "kmol/h", ("P10", "b"): "—", ("P10", "c"): "stages",
+    ("P11", "a"): "kmol/h", ("P11", "b"): "—", ("P11", "c"): "—", ("P11", "d"): "stages", ("P11", "e"): "—",
+    ("P12", "a"): "kmol/h", ("P12", "b"): "stages", ("P12", "c"): "—", ("P12", "d"): "—",
+    ("P12", "e"): "stages", ("P12", "f"): "—",
+    ("P13", "a"): "L/s", ("P13", "b"): "m", ("P13", "c"): "L/s", ("P13", "c_direction"): "—",
+    ("P13", "d"): "kPa", ("P13", "e"): "kW",
+    ("P14", "a"): "rad/min", ("P14", "b_Ku"): "—", ("P14", "b_Pu"): "min", ("P14", "c_Kc"): "—",
+    ("P14", "c_tauI"): "min", ("P14", "c_tauD"): "min", ("P14", "d_GM"): "—", ("P14", "d_wpc"): "rad/min",
+    ("P14", "e_PM"): "°", ("P14", "e_wgc"): "rad/min", ("P14", "f_Ms"): "—", ("P14", "f_w"): "rad/min",
+    ("P15", "a"): "°C", ("P15", "b"): "°C", ("P15", "c"): "—", ("P15", "d"): "—", ("P15", "e"): "°C",
+}
 
 
 def problems_html(data, ref, batch, models):
@@ -506,7 +548,12 @@ def problems_html(data, ref, batch, models):
         if p["id"] not in ref:
             fail(f"results/reference.json has no entry for {p['id']}")
         doc, _ = solution_source(p["id"])
-        rows = "".join(f"<tr><td>({esc(k)})</td><td>{esc(fmt_value(v))}</td></tr>" for k, v in ref[p["id"]].items())
+        def ref_row(k, v):
+            if (p["id"], k) not in REF_UNITS:
+                fail(f"results/reference.json: no unit recorded for {p['id']} part {k!r}")
+            label = REF_LABELS.get((p["id"], k), f"({esc(k)})")
+            return f"<tr><td>{label}</td><td>{esc(fmt_value(v))}</td><td>{esc(REF_UNITS[(p['id'], k)])}</td></tr>"
+        rows = "".join(ref_row(k, v) for k, v in ref[p["id"]].items())
         title = f"{p['id']} · {p['title']}"
         if p["id"] == data["problems"][0]["id"]:
             out0 = ['<div class="label">Mistake types used in the grids below</div>', error_legend()]
@@ -518,7 +565,7 @@ def problems_html(data, ref, batch, models):
                f'<div class="meta">{esc(p["topic"])} · difficulty {p["level"]} of 5</div>',
                '<div class="label">Problem</div>', f'<div class="statement">{batch.md(statement, p["id"], breaks=True)}</div>',
                '<div class="label">Reference answer</div>',
-               f'<div class="tablewrap"><table class="data"><thead><tr><th>Part</th><th>Value</th></tr></thead>'
+               f'<div class="tablewrap"><table class="data"><thead><tr><th>Part</th><th>Value</th><th>Unit</th></tr></thead>'
                f'<tbody>{rows}</tbody></table></div>',
                '<div class="label">Reference solution</div>',
                f'<div class="explain">{batch.md(doc, p["id"])}</div>',
@@ -647,16 +694,41 @@ def fill_methodology(md, data):
         if m["id"] not in shown:
             continue
         line = f"- {m['name'].split(': ', 1)[-1]} (`{m['id']}`): released {m['release_date']}; parameters " + \
-               (m["params"] or "not published")
+               (re.sub(r"(\d)B\b", lambda mm: mm.group(1) + "\u202fB", m["params"]) if m["params"] else "not published")
         if m.get("params_source"):
             line += f"; [source]({m['params_source']})"
         sources.append(line)
     total = sum(m["cost_usd"] or 0 for m in data["models"])
+    billed = [m for m in data["models"] if m["cost_usd"]]
+    unbilled = [m["name"] for m in data["models"] if not m["cost_usd"]]
+
+    def flag_group(k):
+        reason = reviewed[k]
+        if "only the FINAL lines" in reason or k.startswith("deepseek/deepseek-r1-0528 P03"):
+            return "Bare FINAL lines with no working"
+        if "does not apply" in reason or "coincidence" in reason:
+            return "Rubric-specific exceptions"
+        return "Unjustified values or assumed answers"
+
+    groups = {}
+    for k in keys:
+        groups.setdefault(flag_group(k), []).append(k)
+    group_order = ["Bare FINAL lines with no working", "Unjustified values or assumed answers",
+                   "Rubric-specific exceptions"]
+    flags_md = ""
+    if fl:
+        bullets = "\n".join(f"- **{g} ({len(groups[g])} parts):** "
+                            + "; ".join(f"{k}: {reviewed[k]}" for k in groups[g])
+                            for g in group_order if g in groups)
+        flags_md = (f"It flagged {len(fl)} parts. Each was re-read and the grade was kept, "
+                    f"in three groups:\n\n{bullets}")
     vals = {
         "N_TRUNCATED": f"{cut} of the {len(rs)} replies were cut off at the provider's output limit.",
-        "N_FLAGS": (f"It flagged {len(fl)} parts. Each was re-read and the grade was kept: "
-                    + " ".join(f"{k}: {reviewed[k]}" for k in keys)) if fl else "It flagged no part.",
-        "TOTAL_COST": f"The total over all models was ${total:.4f}.",
+        "N_FLAGS": flags_md if fl else "It flagged no part.",
+        # &#36; for the dollar signs: a literal $...$ pair in the markdown would be read as a KaTeX span.
+        "TOTAL_COST": (f"The total API cost across the {len(billed)} billed OpenRouter models was "
+                       f"&#36;{total:.2f} (&#36;{total:.4f} exact), excluding grading and the "
+                       f"{len(unbilled)} unbilled models ({', '.join(unbilled)})."),
         "ABSENT": ("Free-tier models that were planned but are not on this page, because their runs did not "
                    "complete (the free endpoints were rate-limited or returned errors): "
                    + ", ".join(f"`{a}`" for a in absent) + ".") if absent else "",
@@ -727,7 +799,7 @@ def main():
         "IS_SAMPLE": "true" if is_sample else "false",
         "APP_JS": read("web", "app.js"),
         "N_MODELS": str(len(data["models"])),
-        "RUNS_TEXT": "once each" if N_RUNS == 1 else f"{N_RUNS} runs each",
+        "N_PARAMS": str(sum(1 for m in data["models"] if m["params"] is not None)),
         "RUNS_CAPTION": "" if N_RUNS == 1 else (" and the runs. In brackets: the lowest and highest of the "
                                                  "per-run totals"),
         "MOLAB_URL": MOLAB_URL, "NOTEBOOK_NAME": NOTEBOOK_NAME,

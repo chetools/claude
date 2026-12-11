@@ -27,6 +27,8 @@ h3{font-size:1.2rem;font-weight:600;margin:1.2rem 0 .4rem}
 .tabs button.active{color:var(--text);border-bottom-color:var(--st-red);font-weight:600}
 .charts{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .chart{min-width:0}
+.charts figure{margin:0;min-width:0}
+.charts figcaption{margin-top:.3rem}
 .note{background:#e8f4fd;border-radius:.5rem;padding:.8rem 1rem;margin:1rem 0;font-size:.95rem}
 .warn{background:#fff7e0;border:1px solid #f0dfa8;border-radius:.5rem;
   padding:.8rem 1rem;margin:1rem 0;font-size:.95rem}

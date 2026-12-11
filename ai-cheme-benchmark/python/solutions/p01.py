@@ -1,5 +1,5 @@
-r"""**P01 · Laminar oil flow.** Mean velocity from the flow rate, then $Re = \rho V D/\mu$.
-The flow is laminar, so $f_D = 64/Re$ and Darcy–Weisbach gives the pressure drop
+r"""**P01 · Laminar oil flow.** Mean velocity from the flow rate, then $\mathrm{Re} = \rho V D/\mu$.
+The flow is laminar, so $f_D = 64/\mathrm{Re}$ and Darcy–Weisbach gives the pressure drop
 (identical to Hagen–Poiseuille)."""
 import math
 

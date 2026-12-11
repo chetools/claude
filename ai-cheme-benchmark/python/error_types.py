@@ -30,7 +30,7 @@ RULES = [
     "Wrong method or model: the overall approach cannot give the answer (wrong balance, wrong procedure, "
     "a missing or invented step).",
     "Wrong formula or correlation: the approach is right but an equation, correlation, coefficient or constant is "
-    "wrong or misremembered (for example the area of a circle as pi D^2).",
+    "wrong or misremembered (for example the area of a circle as $\pi D^2$).",
     "Unit or conversion error: the method and formula are right but a unit conversion is wrong or missing.",
     "Numerical or arithmetic slip: method, formula and units are right but the number is wrong (arithmetic, "
     "rounding, interpolation, an iteration stopped early).",

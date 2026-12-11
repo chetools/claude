@@ -1,17 +1,17 @@
-r"""**P14 · Dead-time PID loop.** Let $G_{pm}(s)=G_vG_pG_m=\dfrac{K e^{-\theta s}}{(\tau_1 s+1)(\tau_2 s+1)(\tau_3 s+1)(\tau_m s+1)}$
+r"""**P14 · Dead-time proportional–integral–derivative (PID) loop.** Let $G_{\mathrm{pm}}(s)=G_vG_pG_m=\dfrac{K e^{-\theta s}}{(\tau_1 s+1)(\tau_2 s+1)(\tau_3 s+1)(\tau_m s+1)}$
 (the sensor lag is a fourth lag).
 
-1. **Ultimate frequency.** Phase of $G_{pm}(i\omega)$ is $\phi_p(\omega)=-\theta\omega-\sum_k\arctan(\tau_k\omega)$, continuous and
+1. **Ultimate frequency.** Phase of $G_{\mathrm{pm}}(i\omega)$ is $\phi_p(\omega)=-\theta\omega-\sum_k\arctan(\tau_k\omega)$, continuous and
    decreasing. Solve $\phi_p(\omega_u)=-\pi$ (radians!) by bisection. Keep the exact $e^{-\theta s}$: the phase of the dead time
    is $-\theta\omega$ rad, not a Padé angle.
-2. **Ultimate gain and period.** $K_u=1/|G_{pm}(i\omega_u)|$ with $|G_{pm}|=K/\prod\sqrt{1+\tau_k^2\omega^2}$ and $P_u=2\pi/\omega_u$.
+2. **Ultimate gain and period.** $K_u=1/|G_{\mathrm{pm}}(i\omega_u)|$ with $|G_{\mathrm{pm}}|=K/\prod\sqrt{1+\tau_k^2\omega^2}$ and $P_u=2\pi/\omega_u$.
 3. **Ziegler–Nichols PID (ideal form).** $K_c=0.6K_u$, $\tau_I=P_u/2$, $\tau_D=P_u/8$ in
    $G_c=K_c\left(1+\dfrac{1}{\tau_I s}+\tau_D s\right)$. Its phase is $\phi_c=\arctan\!\left(\tau_D\omega-\dfrac{1}{\tau_I\omega}\right)$,
    which is $-90^\circ$ as $\omega\to0^+$ and is *positive* at $\omega_u$ (about $+25^\circ$), so the new phase crossover lies
    *above* $\omega_u$. Note the combined term is a single arctangent of the *sum*, not a sum of separate arctangents.
-4. **Gain margin.** $L=G_cG_{pm}$, $\phi_L=\phi_c+\phi_p$. Solve $\phi_L(\omega_{pc})=-\pi$ (lowest root) and
-   $GM=1/|L(i\omega_{pc})|$.
-5. **Phase margin.** Solve $|L(i\omega_{gc})|=1$, $PM=180^\circ+\phi_L(\omega_{gc})$ in degrees.
+4. **Gain margin.** $L=G_cG_{\mathrm{pm}}$, $\phi_L=\phi_c+\phi_p$. Solve $\phi_L(\omega_{\mathrm{pc}})=-\pi$ (lowest root) and
+   $\mathrm{GM}=1/|L(i\omega_{\mathrm{pc}})|$.
+5. **Phase margin.** Solve $|L(i\omega_{\mathrm{gc}})|=1$, $\mathrm{PM}=180^\circ+\phi_L(\omega_{\mathrm{gc}})$ in degrees.
 6. **Peak sensitivity.** $M_s=\max_\omega 1/|1+L(i\omega)|$. $|1+L|$ has several minima (the dead time makes $L$ spiral), so scan
    a fine frequency grid first, then refine the best local minimum by golden-section search."""
 import math

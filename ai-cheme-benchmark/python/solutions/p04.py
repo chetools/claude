@@ -1,7 +1,7 @@
 r"""**P04 · Isothermal gas pipeline.** For isothermal ideal-gas flow with constant mass flux $G$,
 integrating the momentum equation gives
 $p_1^2 - p_2^2 = \frac{G^2 RT}{M}\left[f_D\frac{L}{D} + 2\ln\frac{p_1}{p_2}\right]$.
-$Re = GD/\mu$ is constant along the pipe, so $f_D$ is constant; iterate $G \leftrightarrow f_D$."""
+$\mathrm{Re} = GD/\mu$ is constant along the pipe, so $f_D$ is constant; iterate $G \leftrightarrow f_D$."""
 import math
 from common import colebrook_f
 

@@ -1,5 +1,5 @@
 r"""**P07 · Dead-time loop.** Phase of $G_p$: $-\theta\omega - \arctan(\tau\omega)$; set it to $-\pi$
-and solve for $\omega_u$. Then $K_u = 1/|G_p(i\omega_u)|$, $P_u = 2\pi/\omega_u$, Ziegler–Nichols PI.
+and solve for $\omega_u$. Then $K_u = 1/|G_p(i\omega_u)|$, $P_u = 2\pi/\omega_u$, Ziegler–Nichols proportional–integral (PI).
 With the PI controller the phase gains $-\pi/2 + \arctan(\tau_I\omega)$; solve again for the
 phase crossover (gain margin) and for $|G_cG_p| = 1$ (phase margin)."""
 import math

@@ -1,6 +1,6 @@
 r"""**P12 · Fenske–Underwood–Gilliland.** Component splits give $D$ and the product compositions.
 Fenske on the keys gives $N_{min}$. Underwood: solve $\sum \alpha_i z_i/(\alpha_i - \theta) = 1 - q = 0$
-for $\alpha_{HK} < \theta < \alpha_{LK}$, then $R_{min} + 1 = \sum \alpha_i x_{D,i}/(\alpha_i - \theta)$.
+for $\alpha_{\mathrm{HK}} < \theta < \alpha_{\mathrm{LK}}$, then $R_{min} + 1 = \sum \alpha_i x_{D,i}/(\alpha_i - \theta)$.
 Eduljee's Gilliland fit gives $N$; Kirkbride gives the feed location ratio."""
 import math
 from common import bisect

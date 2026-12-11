@@ -4,9 +4,9 @@ r"""**P13 · Pumped two-loop network.** Unknowns: the pump flow $Q_p$ and the pi
 **Step 1: one pipe.** For a pipe with length $L$, diameter $D$, roughness $\varepsilon$ and minor-loss sum $\sum K$
 (entrances, bends, valves, exit) carrying $Q$, with $V = Q/(\pi D^2/4)$:
 $$ h_f = \Big(f\frac{L}{D} + \sum K\Big)\frac{V^2}{2g}, \qquad
-\frac{1}{\sqrt f} = -2\log_{10}\!\Big(\frac{\varepsilon/D}{3.7} + \frac{2.51}{Re\sqrt f}\Big), \quad Re = \frac{\rho V D}{\mu}. $$
+\frac{1}{\sqrt f} = -2\log_{10}\!\Big(\frac{\varepsilon/D}{3.7} + \frac{2.51}{\mathrm{Re}\sqrt f}\Big), \quad \mathrm{Re} = \frac{\rho V D}{\mu}. $$
 The head loss and $f$ depend on each other. Given a head difference $\Delta H$ we find the flow by iterating
-$V = \sqrt{2g|\Delta H|/(fL/D + \sum K)}$ and $f(Re)$ until $f$ stops changing. Flow goes from high head to low head.
+$V = \sqrt{2g|\Delta H|/(fL/D + \sum K)}$ and $f(\mathrm{Re})$ until $f$ stops changing. Flow goes from high head to low head.
 Every pipe has its own $D$, $\varepsilon$ and $K$, so every pipe has its own $f$.
 
 **Step 2: the pump.** The pump adds $H_p = H_0 - kQ_p^2$ to the water that flows through the suction pipe.

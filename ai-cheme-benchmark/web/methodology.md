@@ -4,7 +4,7 @@ Every model received the same two messages. The system message was
 
 > You are taking an undergraduate chemical engineering exam. Solve the problem carefully, showing your
 > working. At the end, give one line per part, exactly in the form
-> FINAL (a): <number> <unit>
+> <code>FINAL (a): &lt;number&gt; &lt;unit&gt;</code>
 > using the part letters of the problem.
 
 The user message was the problem statement exactly as shown in the Problems tab (the text below the header
@@ -40,16 +40,16 @@ of `problems/PNN.md`), with nothing added. Each problem was a separate conversat
 ## Which models were run
 
 The models were added in steps, roughly in order of release, to follow the progress of widely available
-models over time: small and older models first, then 2024 flagships (GPT-4o, Mistral Large 2, DeepSeek V3),
-the first widely available reasoning models (o3, DeepSeek R1, Gemini 2.5 Pro), late-2025 models (GPT-5,
-GPT-5.2, Claude Sonnet 4.5, Claude Opus 4.5) and 2026 models (Gemini 3.1 Pro, Claude Opus 4.8). Claude
-Opus 5.5 was also run, but it is not shown: it is the grader, so its replies were graded by the model
-itself (its replies and grades are kept in `results/`). Claude Sonnet 5.5 and Claude Haiku 5.5 were added in
-its place, run as sub-agents (see Sampling settings); their release month is shown as 2026-10, the month
-they were run, and was not checked. GPT-4 Turbo, o3-mini and o4-mini were planned but OpenAI has retired them, so they could not be
-called. GPT-4 and o1 were left out to stay within the budget. Muse Spark 1.3 (Meta) was added last, run
-outside OpenRouter (see Sampling settings); its release month is shown as 2026-10, the month it was run, and
-was not checked against an announcement.
+models over time: small and older models first, then 2024 flagships (GPT-4o (2024-05-13), Mistral Large,
+DeepSeek V3), the first widely available reasoning models (o3, R1 0528, Gemini 2.5 Pro), late-2025 models
+(GPT-5, GPT-5.2, Claude Sonnet 4.5, Claude Opus 4.5) and 2026 models (Gemini 3.1 Pro Preview, Claude
+Opus 4.8). Claude Opus 5.5 was also run, but it is not shown: it is the grader, so its replies were graded
+by the model itself (its replies and grades are kept in `results/`). Claude Sonnet 5.5 and Claude Haiku 5.5
+were added in its place, run as sub-agents (see Sampling settings). GPT-4 Turbo, o3-mini and o4-mini were
+planned but OpenAI has retired them, so they could not be called. GPT-4 and o1 were left out to stay within
+the budget. Muse Spark 1.3 (Meta) was added last, run outside OpenRouter (see Sampling settings). The
+release month of Claude Sonnet 5.5, Claude Haiku 5.5 and Muse Spark 1.3 is shown as 2026-10, the month
+they were run, and was not checked against an announcement.
 
 Problems P13–P15 were written after P01–P12 had been graded for the models up to Claude Opus 4.5, to be
 much harder than P01–P12 (coupled nonlinear systems solved by hand). At first they were given only to the
@@ -99,20 +99,20 @@ coupled iterations or stage-by-stage calculations. No grade depends on the level
 Each problem is worth 10 points, split over its parts as shown next to each part in `python/rubric.py`.
 For each part:
 
-- **Full points:** the final value is within 1 % of the reference (2 % for values that depend on an
+- **Full points:** the final value is within 1 &#8239;% of the reference (2 &#8239;% for values that depend on an
   iterative friction-factor or stage-stepping result: P02–P04, P11 (d), P12 (e), P13 (c), P15 (c)), with
   a sound method. Integer answers (P11 (e)) and the flow directions in P03 (c) and P13 (c) must match
   exactly. Temperatures in P15 (a), (b) and (e) must be within 0.2 °C (half points for 0.2–1 °C with a
   sound method). A part with several values (P14 (b)–(f)) gets full points only if every value is within
   tolerance.
 - **Half points:** correct method and set-up, but a numerical slip, a rounding carried through, or a
-  value 1–5 % off; also a correct value carried forward from the model's own wrong earlier part
+  value 1–5 &#8239;% off; also a correct value carried forward from the model's own wrong earlier part
   ("error carried forward") when the method of this part is right.
-- **Zero:** wrong method or formula, a missing part, a value more than 5 % off without a correct method,
+- **Zero:** wrong method or formula, a missing part, a value more than 5 &#8239;% off without a correct method,
   or a value with no supporting working.
 
-The working is graded, not only the FINAL lines: a FINAL value that contradicts the working gets the
-credit of the working. A model's score is the mean of its problem scores, in percent.
+Grades reflect the full working as well as the FINAL lines: a FINAL value that contradicts the working gets
+the credit of the working. A model's score is the mean of its problem scores, in percent.
 
 The grader was an AI model, Claude Opus 5.5, in one session: one grader instance per problem, which graded
 every model's reply to that problem, so that the same mistake got the same deduction. As models were added
@@ -124,8 +124,8 @@ saw the problem, the reference answers, the reference solution and the rubric, g
 instructions it followed are in `python/grading_prompt.md`.
 
 As a check on the grader, a script (`tests/check_grades.py`) read the FINAL lines of every reply and
-flagged each part where the grader gave full points to a value more than 5 % off the reference, or zero
-to a value within 1 % of it. @@N_FLAGS@@
+flagged each part where the grader gave full points to a value more than 5 &#8239;% off the reference, or zero
+to a value within 1 &#8239;% of it. @@N_FLAGS@@
 
 ## Models and metadata
 
@@ -141,8 +141,8 @@ models here) have none and are left out of the score-versus-parameters chart.
 ## Cost
 
 The cost of each model is the sum, over its replies, of the cost OpenRouter reported for each request
-(`usage.cost` in the response), in US dollars, at the prices of 23–24 October 2026 (the run dates). Models marked "free" were
-served on OpenRouter's free tier. The grading cost is not included. @@TOTAL_COST@@
+(`usage.cost` in the response), in US dollars, at the prices of 23–24 October 2026 (the run dates).
+The grading cost is not included. @@TOTAL_COST@@
 
 ## Calibration changes
 
@@ -162,6 +162,10 @@ fixed before any model saw them.
   prompt), so their comparison with the other models is not exact.
 - The reference answers were checked against an independent second solution for every part (Code tab),
   but not against a textbook answer key.
+- The replies are shown verbatim, including artifacts of how they were produced: six replies by Claude
+  Opus 4.8 (P03, P04, P08, P11, P13 and P15) contain `<think>` markup, its P07 reply contains a `<br>`
+  tag, and Claude Sonnet 5.5's P01 reply contains a `SubagentHandback` note from the harness that
+  produced it.
 
 
 ## Types of mistakes
@@ -169,7 +173,7 @@ fixed before any model saw them.
 Every part that lost points has one label for the main cause of the loss, shown in the grid under each problem and
 next to each reply. Labels were assigned after grading, from the grader's justification for that part (and the reply
 itself where the justification was not enough); they do not change any score. A part that only repeats an earlier
-wrong value carries the type of the original mistake, and its note starts "Carried from".
+wrong value takes the type of the original mistake, and its note starts "Carried from".
 
 @@ERROR_TYPES@@
 

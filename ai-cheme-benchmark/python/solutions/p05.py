@@ -1,4 +1,4 @@
-r"""**P05 · First-order step.** $y'(t) = K M (1 - e^{-t/\tau})$; 95 % is reached at $t = \tau\ln 20$."""
+r"""**P05 · First-order step.** $y'(t) = K M (1 - e^{-t/\tau})$; 95 &#8239;% is reached at $t = \tau\ln 20$."""
 import math
 
 INPUTS = dict(K=2.5, tau=8.0, M=4.0, t=10.0)

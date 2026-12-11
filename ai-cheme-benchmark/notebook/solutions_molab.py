@@ -75,8 +75,8 @@ def _(math):
 @app.cell
 def _(mo):
     mo.md(r"""
-    **P01 · Laminar oil flow.** Mean velocity from the flow rate, then $Re = \rho V D/\mu$.
-    The flow is laminar, so $f_D = 64/Re$ and Darcy–Weisbach gives the pressure drop
+    **P01 · Laminar oil flow.** Mean velocity from the flow rate, then $\mathrm{Re} = \rho V D/\mu$.
+    The flow is laminar, so $f_D = 64/\mathrm{Re}$ and Darcy–Weisbach gives the pressure drop
     (identical to Hagen–Poiseuille).
     """)
     return
@@ -216,7 +216,7 @@ def _(mo):
     **P04 · Isothermal gas pipeline.** For isothermal ideal-gas flow with constant mass flux $G$,
     integrating the momentum equation gives
     $p_1^2 - p_2^2 = \frac{G^2 RT}{M}\left[f_D\frac{L}{D} + 2\ln\frac{p_1}{p_2}\right]$.
-    $Re = GD/\mu$ is constant along the pipe, so $f_D$ is constant; iterate $G \leftrightarrow f_D$.
+    $\mathrm{Re} = GD/\mu$ is constant along the pipe, so $f_D$ is constant; iterate $G \leftrightarrow f_D$.
     """)
     return
 
@@ -261,7 +261,7 @@ def _(mo, p04_result):
 @app.cell
 def _(mo):
     mo.md(r"""
-    **P05 · First-order step.** $y'(t) = K M (1 - e^{-t/\tau})$; 95 % is reached at $t = \tau\ln 20$.
+    **P05 · First-order step.** $y'(t) = K M (1 - e^{-t/\tau})$; 95 &#8239;% is reached at $t = \tau\ln 20$.
     """)
     return
 
@@ -334,7 +334,7 @@ def _(mo, p06_result):
 def _(mo):
     mo.md(r"""
     **P07 · Dead-time loop.** Phase of $G_p$: $-\theta\omega - \arctan(\tau\omega)$; set it to $-\pi$
-    and solve for $\omega_u$. Then $K_u = 1/|G_p(i\omega_u)|$, $P_u = 2\pi/\omega_u$, Ziegler–Nichols PI.
+    and solve for $\omega_u$. Then $K_u = 1/|G_p(i\omega_u)|$, $P_u = 2\pi/\omega_u$, Ziegler–Nichols proportional–integral (PI).
     With the PI controller the phase gains $-\pi/2 + \arctan(\tau_I\omega)$; solve again for the
     phase crossover (gain margin) and for $|G_cG_p| = 1$ (phase margin).
     """)
@@ -470,8 +470,8 @@ def _(mo, p09_result):
 def _(mo):
     mo.md(r"""
     **P10 · Kremser absorber.** At minimum solvent the rich liquid leaving the bottom is in
-    equilibrium with the entering gas, $x_N^* = y_{in}/m$. Then $A = L/(mG)$ and
-    $N = \ln\!\left[\frac{y_{in} - m x_0}{y_{out} - m x_0}\left(1 - \frac1A\right) + \frac1A\right]/\ln A$.
+    equilibrium with the entering gas, $x_N^* = y_{\mathrm{in}}/m$. Then $A = L/(mG)$ and
+    $N = \ln\!\left[\frac{y_{\mathrm{in}} - m x_0}{y_{\mathrm{out}} - m x_0}\left(1 - \frac1A\right) + \frac1A\right]/\ln A$.
     """)
     return
 
@@ -572,7 +572,7 @@ def _(mo):
     mo.md(r"""
     **P12 · Fenske–Underwood–Gilliland.** Component splits give $D$ and the product compositions.
     Fenske on the keys gives $N_{min}$. Underwood: solve $\sum \alpha_i z_i/(\alpha_i - \theta) = 1 - q = 0$
-    for $\alpha_{HK} < \theta < \alpha_{LK}$, then $R_{min} + 1 = \sum \alpha_i x_{D,i}/(\alpha_i - \theta)$.
+    for $\alpha_{\mathrm{HK}} < \theta < \alpha_{\mathrm{LK}}$, then $R_{min} + 1 = \sum \alpha_i x_{D,i}/(\alpha_i - \theta)$.
     Eduljee's Gilliland fit gives $N$; Kirkbride gives the feed location ratio.
     """)
     return

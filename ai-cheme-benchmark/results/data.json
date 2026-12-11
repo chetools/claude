@@ -203,7 +203,7 @@
    "params": 671.0,
    "params_active": 37.0,
    "params_official": true,
-   "params_source": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+   "params_source": "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528",
    "reasoning": "provider default",
    "effort": null,
    "cost_usd": 0.616618

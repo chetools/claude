@@ -1,7 +1,7 @@
 r"""**P15 · Ternary flash.** *Step 1, feed.* Convert the mass fractions to mole fractions:
 $z_i = (w_i/M_i)\,/\,\sum_j (w_j/M_j)$.
-*Step 2, vapour pressures.* $\log_{10} P_i^{sat}[\mathrm{mmHg}] = A_i - B_i/(C_i + T[^\circ\mathrm C])$, and
-Raoult's law gives $K_i = P_i^{sat}/P$ with $P$ converted to mmHg (1 mmHg = 0.133322 kPa).
+*Step 2, vapour pressures.* $\log_{10} P_i^{\mathrm{sat}}[\mathrm{mmHg}] = A_i - B_i/(C_i + T[^\circ\mathrm C])$, and
+Raoult's law gives $K_i = P_i^{\mathrm{sat}}/P$ with $P$ converted to mmHg (1 mmHg = 0.133322 kPa).
 *Step 3, bubble point:* the temperature where $\sum_i z_i K_i = 1$. *Dew point:* where $\sum_i z_i/K_i = 1$
 (both found by bisection, because $K_i$ rises with $T$).
 *Step 4, flash at a given $T$:* the Rachford–Rice function $g(\psi)=\sum_i z_i(K_i-1)/(1+\psi(K_i-1))$,

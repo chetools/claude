@@ -49,20 +49,15 @@
   }
 
   /* ------------------------------------------------------------ display */
-  function paramsText(m) {
-    if (m.params == null) return 'not available';
-    var s = m.params + ' B' + (m.params_active != null ? ' (' + m.params_active + ' B active)' : '');
-    return m.params_official ? s : s + ' — estimate (unofficial)';
-  }
   function costText(m) {
     if (m.cost_usd == null) return '—';
     var c = Number(m.cost_usd);
-    return c === 0 ? '$0 (free)' : '$' + (c < 1 ? c.toPrecision(2) : c.toFixed(2));
+    return c === 0 ? '$0 (no API charge)' : '$' + (c < 1 ? c.toPrecision(2) : c.toFixed(2));
   }
   // with a single run per problem there is no run-to-run spread to show
   var MULTI = uniq(D.responses.map(function (r) { return r.run; })).length > 1;
   function meanText(s) {
-    return fmt1(s.mean) + ' %' + (MULTI ? ' (' + fmt1(s.min) + ' – ' + fmt1(s.max) + ')' : '');
+    return fmt1(s.mean) + '\u202F%' + (MULTI ? ' (' + fmt1(s.min) + ' – ' + fmt1(s.max) + ')' : '');
   }
 
   var dirty = true;
@@ -81,9 +76,15 @@
   function metrics(rows, st, pids) {
     var box = document.getElementById('metrics'); box.textContent = '';
     var graded = rows.reduce(function (a, m) { return a + st[m.id].n; }, 0);
+    var bestMean = rows.length ? st[rows[0].id].mean : null;
+    var worstMean = rows.length ? st[rows[rows.length - 1].id].mean : null;
+    var bestNames = rows.filter(function (m) { return Math.abs(st[m.id].mean - bestMean) < 1e-9; })
+      .map(function (m) { return m.name; });
+    var worstNames = rows.filter(function (m) { return Math.abs(st[m.id].mean - worstMean) < 1e-9; })
+      .map(function (m) { return m.name; });
     var cards = rows.length ? [
-      ['Best model', fmt1(st[rows[0].id].mean) + ' %', rows[0].name],
-      ['Weakest model', fmt1(st[rows[rows.length - 1].id].mean) + ' %', rows[rows.length - 1].name]
+      [bestNames.length > 1 ? 'Best models (tied)' : 'Best model', fmt1(bestMean) + '\u202F%', bestNames.join(', ')],
+      [worstNames.length > 1 ? 'Weakest models (tied)' : 'Weakest model', fmt1(worstMean) + '\u202F%', worstNames.join(', ')]
     ] : [['Best model', '—', ''], ['Weakest model', '—', '']];
     cards.push(['Problems', String(pids.length), 'difficulty levels 1–5']);
     cards.push(['Responses graded', String(graded), 'of ' + D.models.length * pids.length + ' (' + D.models.length +
@@ -100,7 +101,7 @@
   function table(rows, st) {
     var t = document.getElementById('model-table'); t.textContent = '';
     var hr = el('tr');
-    ['Model', 'Vendor', 'Release', 'Cost (USD)', MULTI ? 'Mean score % (min – max of runs)' : 'Mean score %']
+    ['Model', 'Vendor', 'Release', 'Cost (USD)', MULTI ? 'Mean score\u202F% (min – max of runs)' : 'Mean score\u202F%']
       .forEach(function (h) { hr.appendChild(el('th', null, h)); });
     var th = el('thead'); th.appendChild(hr); t.appendChild(th);
     var tb = el('tbody');
@@ -128,7 +129,7 @@
   function problemTable() {
     var t = document.getElementById('problem-table'); t.textContent = '';
     var hr = el('tr'), pm = problemMeans();
-    ['Problem', 'Title', 'Topic', 'Difficulty (1–5)', 'Mean score %']
+    ['Problem', 'Title', 'Topic', 'Difficulty (1–5)', 'Mean score\u202F%']
       .forEach(function (h) { hr.appendChild(el('th', null, h)); });
     var th = el('thead'); th.appendChild(hr); t.appendChild(th);
     var tb = el('tbody');
@@ -138,7 +139,7 @@
       tr.appendChild(el('td', null, p.title));
       tr.appendChild(el('td', null, p.topic));
       tr.appendChild(el('td', { 'class': 'level' }, String(p.level)));
-      tr.appendChild(el('td', { 'class': 'pmean' }, pm[p.id] == null ? '—' : fmt1(pm[p.id]) + ' %'));
+      tr.appendChild(el('td', { 'class': 'pmean' }, pm[p.id] == null ? '—' : fmt1(pm[p.id]) + '\u202F%'));
       tb.appendChild(tr);
     });
     t.appendChild(tb);
@@ -177,10 +178,10 @@
       // horizontal bars: one row per model, so every name stays readable
       return { type: 'bar', orientation: 'h', name: v, y: ms.map(function (m) { return m.name; }),
                x: ms.map(function (m) { return st[m.id].mean; }), error_x: err(ms),
-               marker: { color: vcolor(v) }, hovertemplate: '%{y}: %{x:.1f} %<extra></extra>' };
-    }), lay(MULTI ? 'Mean score, with run-to-run min–max' : 'Mean score', {
+               marker: { color: vcolor(v) }, hovertemplate: '%{y}: %{x:.1f}\u202F%<extra></extra>' };
+    }), lay(MULTI ? 'Mean score, with run-to-run min–max' : 'Mean score across 15 problems', {
       barmode: 'overlay', height: barH,
-      xaxis: { range: yax.range, gridcolor: yax.gridcolor, ticksuffix: ' %' },
+      xaxis: { title: 'Mean score (%)', range: yax.range, gridcolor: yax.gridcolor, ticksuffix: '\u202F%' },
       yaxis: { categoryorder: 'array', categoryarray: names, autorange: 'reversed', automargin: true,
                tickmode: 'array', tickvals: names },
       legend: { orientation: 'h', yanchor: 'top', y: -40 / (barH - 120) }, datarevision: Math.random() }), CONFIG);
@@ -189,8 +190,8 @@
       return { type: 'scatter', mode: 'markers', name: v, x: ms.map(function (m) { return m.release_date; }),
                y: ms.map(function (m) { return st[m.id].mean; }), error_y: err(ms),
                text: ms.map(function (m) { return m.name; }),
-               marker: { color: vcolor(v), size: 10 }, hovertemplate: '%{text}<br>%{x}: %{y:.1f} %<extra></extra>' };
-    }), lay('Score vs release date', { yaxis: yax, xaxis: { title: 'Release date', type: 'date', gridcolor: '#eceef2' },
+               marker: { color: vcolor(v), size: 10 }, hovertemplate: '%{text}<br>%{x}: %{y:.1f}\u202F%<extra></extra>' };
+    }), lay('Mean score vs release month', { yaxis: yax, xaxis: { title: 'Release month', type: 'date', gridcolor: '#eceef2' },
       legend: { orientation: 'h', y: -0.3 }, datarevision: Math.random() }), CONFIG);
     // score vs parameters (log x); models without a parameter count are skipped
     var withP = rows.filter(function (m) { return m.params != null; });
@@ -202,12 +203,14 @@
                marker: { color: vcolor(v), size: 10,
                          symbol: ms.map(function (m) { return m.params_official ? 'circle' : 'circle-open'; }),
                          line: { width: 2, color: vcolor(v) } },
-               hovertemplate: '%{text}<br>%{x} B: %{y:.1f} %<extra></extra>' };
+               hovertemplate: '%{text}<br>%{x}\u202FB: %{y:.1f}\u202F%<extra></extra>' };
     }), lay('Score vs parameters', { yaxis: yax, xaxis: { title: 'Parameters (billions, log scale)', type: 'log',
       gridcolor: '#eceef2', tickvals: [1, 3, 10, 30, 100, 300, 1000], ticktext: ['1', '3', '10', '30', '100', '300', '1000'] }, legend: { orientation: 'h', y: -0.3 }, datarevision: Math.random() }), CONFIG);
+    var hasUnofficial = withP.some(function (m) { return !m.params_official; });
     document.getElementById('params-note').textContent =
-      'Hover over or tap a point to see the model. Score vs parameters: open markers are unofficial ' +
-      'estimates of the parameter count; for mixture-of-experts models the total count is plotted.' +
+      'Hover over or tap a point to see the model.' +
+      (hasUnofficial ? ' Score vs parameters: open markers are unofficial estimates of the parameter count;' : '') +
+      ' For mixture-of-experts models the total count is plotted.' +
       (skipped.length ? ' Not shown, because no parameter count is available: ' + skipped.join(', ') + '.' : '');
     // heatmap models x problems
     var pl = D.problems.filter(function (p) { return pids.indexOf(p.id) >= 0; });
@@ -217,8 +220,8 @@
       text: z.map(function (r) { return r.map(function (v) { return v == null ? '' : v.toFixed(1); }); }),
       texttemplate: '%{text}', customdata: rows.map(function () { return pl.map(function (p) { return p.title; }); }),
       hovertemplate: '%{y}<br>%{x} %{customdata}: %{z:.2f} / 10<extra></extra>',
-      colorbar: { title: { text: 'score / 10' } } }],
-      lay('Mean score per problem (0–10)', { height: Math.max(320, 70 + 46 * rows.length),
+      colorbar: { title: { text: 'Score (out of 10)' } } }],
+      lay(MULTI ? 'Mean score per problem (0–10)' : 'Score per problem (0–10)', { height: Math.max(320, 70 + 46 * rows.length),
         yaxis: { autorange: 'reversed', categoryorder: 'array', categoryarray: names, automargin: true }, xaxis: { type: 'category', tickangle: 0, title: 'Problem', tickvals: pl.map(function (p) { return p.id; }),
           ticktext: pl.map(function (p) { return String(+p.id.slice(1)); }) },
         datarevision: Math.random() }), CONFIG);

@@ -15,10 +15,10 @@
 <body>
 <main class="main">
   <div id="app">
-    <h1>AI models on ChemE problems</h1>
-    <p class="intro">@@N_MODELS@@ AI models answered fifteen undergraduate chemical-engineering problems, @@RUNS_TEXT@@,
-    rated from difficulty 1 (direct application of one relation) to 5 (coupled nonlinear design problems).
-    Every response was graded from 0 to 10 against a reference solution that is computed in Python (Code tab).</p>
+    <h1>AI models on chemical-engineering problems</h1>
+    <p class="intro">Twenty-six AI models each answered 15 undergraduate chemical-engineering problems once,
+    without tools or code execution. Each reply was graded from 0 to 10 by a single AI grader (Claude Opus 5.5)
+    against a Python reference solution; three models ran outside OpenRouter under separate harness defaults.</p>
     @@BANNER@@
     <div id="err" class="err" hidden></div>
     <nav class="tabs" data-panels="tpanel">
@@ -40,10 +40,14 @@
       <p class="caption">Difficulty is rated from 1 to 5 for an undergraduate chemical-engineering student; the levels
       are described in the Methodology tab. Mean score is the mean over all models' replies to that problem.</p>
       <div class="charts">
-        <div class="chart" id="plot-bar"></div>
-        <div class="chart" id="plot-date"></div>
-        <div class="chart" id="plot-params"></div>
-        <div class="chart" id="plot-heat"></div>
+        <figure><div class="chart" id="plot-bar"></div>
+          <figcaption class="caption">Mean score by model (n = @@N_MODELS@@ models, one run per problem).</figcaption></figure>
+        <figure><div class="chart" id="plot-date"></div>
+          <figcaption class="caption">Mean score against release month (n = @@N_MODELS@@ models, one run per problem).</figcaption></figure>
+        <figure><div class="chart" id="plot-params"></div>
+          <figcaption class="caption">Mean score against parameter count (n = @@N_PARAMS@@ models with a published parameter count, one run per problem).</figcaption></figure>
+        <figure><div class="chart" id="plot-heat"></div>
+          <figcaption class="caption">Score per problem for each model (n = @@N_MODELS@@ models, one run per problem).</figcaption></figure>
       </div>
       <p class="caption" id="params-note"></p>
     </section>
@@ -83,7 +87,7 @@
         <a class="btn primary" href="@@MOLAB_URL@@" target="_blank" rel="noopener">Open in MoLab</a>
         <a class="btn" href="@@NOTEBOOK_NAME@@" download>Download @@NOTEBOOK_NAME@@</a>
       </div>
-      <p class="caption">The MoLab notebook is editable; run all cells once after opening</p>
+      <p class="caption">The marimo (MoLab) notebook is editable; run all cells once after opening.</p>
       <p>The reference solutions below are plain Python. Each problem has an inputs dictionary of constants and a
       <code>solve</code> function that returns the answer to every part.</p>
       <h2>Shared helpers (common.py)</h2>

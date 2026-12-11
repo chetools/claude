@@ -1,6 +1,6 @@
 r"""**P10 · Kremser absorber.** At minimum solvent the rich liquid leaving the bottom is in
-equilibrium with the entering gas, $x_N^* = y_{in}/m$. Then $A = L/(mG)$ and
-$N = \ln\!\left[\frac{y_{in} - m x_0}{y_{out} - m x_0}\left(1 - \frac1A\right) + \frac1A\right]/\ln A$."""
+equilibrium with the entering gas, $x_N^* = y_{\mathrm{in}}/m$. Then $A = L/(mG)$ and
+$N = \ln\!\left[\frac{y_{\mathrm{in}} - m x_0}{y_{\mathrm{out}} - m x_0}\left(1 - \frac1A\right) + \frac1A\right]/\ln A$."""
 import math
 
 INPUTS = dict(G=100.0, y_in=0.020, rec=0.95, m=1.8, factor=1.5, x0=0.0)
