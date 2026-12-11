@@ -3,6 +3,11 @@
     python build.py                       # dev build: results/data.json, else the FAKE sample with a loud warning
     python build.py --data PATH           # read another data file
     python build.py --release             # strict: real data required, no TODO left in web/methodology.md
+    python build.py --split               # also write dist-split/: index.html + one problems-Pnn.js chunk per
+                                          # problem section (each chunk a classic script that replaces its slot
+                                          # div with the section HTML during parsing, so the finished DOM, the
+                                          # load event and the self-test behave exactly as in the standalone
+                                          # page; every file stays under the 25 MiB Cloudflare Pages limit)
 
 Inputs: problems/P*.md, results/reference.json, results/data.json (schema in README of this docstring below),
 python/solutions/*.py, web/*.  Output: one self-contained HTML file (Plotly inlined, KaTeX CSS from jsDelivr, math
@@ -748,10 +753,68 @@ def js_json(obj):
     return json.dumps(obj, separators=(",", ":")).replace("</", "<\\/")
 
 
+SPLIT_LIMIT = 20 * 1024 * 1024  # stay well under the 25 MiB per-file Cloudflare Pages direct-upload limit
+SECTION_TOKEN_RE = re.compile(r"<section\b|</section>")
+
+
+def split_page(page):
+    """Split the assembled page into (index_html, {chunk_name: chunk_js}).
+
+    Each <section class="prob" data-pid="Pnn"> ... </section> block becomes one
+    external classic script, problems-Pnn.js, which replaces a slot div with the
+    section HTML while the document is still parsing. Classic scripts execute in
+    order before the load event, so by the time web/app.js (a later classic
+    script) runs, the DOM is identical to the standalone page. The chunk JS is
+    pure ASCII (JSON string escapes), so no charset ambiguity can corrupt it.
+    """
+    spans = []
+    for m in re.finditer(r'<section class="prob" data-pid="(P\d\d)"', page):
+        depth = 0
+        end = None
+        for t in SECTION_TOKEN_RE.finditer(page, m.start()):
+            if t.group(0) == "</section>":
+                depth -= 1
+                if depth == 0:
+                    end = t.end()
+                    break
+            else:
+                depth += 1
+        if end is None:
+            fail(f"split: no matching </section> for problem {m.group(1)}")
+        spans.append((m.start(), end, m.group(1)))
+    if len(spans) != 15:
+        fail(f"split: expected 15 problem sections, found {len(spans)}")
+    chunks = {}
+    out = page
+    for start, end, pid in reversed(spans):
+        section = page[start:end]
+        name = f"problems-{pid}.js"
+        js = ("'use strict';\n"
+              f"document.querySelector('.prob-slot[data-pid=\"{pid}\"]').outerHTML = "
+              + json.dumps(section, ensure_ascii=True) + ";\n")
+        if len(js.encode("utf-8")) >= SPLIT_LIMIT:
+            fail(f"split: chunk {name} is {len(js.encode('utf-8'))} bytes, over the {SPLIT_LIMIT}-byte guard")
+        chunks[name] = js
+        out = (out[:start]
+               + f'<div class="prob-slot" data-pid="{pid}"></div><script src="{name}"></script>'
+               + out[end:])
+    if len(out.encode("utf-8")) >= SPLIT_LIMIT:
+        fail(f"split: index.html is {len(out.encode('utf-8'))} bytes, over the {SPLIT_LIMIT}-byte guard")
+    # reconstruction check: putting every section back must reproduce the page byte for byte
+    rebuilt = out
+    for start, end, pid in spans:
+        slot = f'<div class="prob-slot" data-pid="{pid}"></div><script src="problems-{pid}.js"></script>'
+        rebuilt = rebuilt.replace(slot, page[start:end], 1)
+    if rebuilt != page:
+        fail("split: reconstruction check failed (split output would differ from the standalone page)")
+    return out, chunks
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", help="results data file (default results/data.json, else the FAKE sample)")
     ap.add_argument("--release", action="store_true", help="strict: real data only, no TODO in web/methodology.md")
+    ap.add_argument("--split", action="store_true", help="also write the split deployment form to dist-split/ (see split_page)")
     args = ap.parse_args()
 
     data, is_sample, data_path = load_data(args.data, args.release)
@@ -835,6 +898,19 @@ def main():
     with open(dst, "w", encoding="utf-8") as f:
         f.write(page)
     print(f"wrote {dst} ({len(page) / 1e6:.1f} MB)")
+
+    if args.split:
+        index, chunks = split_page(page)
+        sdir = os.path.join(ROOT, "dist-split")
+        os.makedirs(sdir, exist_ok=True)
+        with open(os.path.join(sdir, "index.html"), "w", encoding="utf-8") as f:
+            f.write(index)
+        for name, js in sorted(chunks.items()):
+            with open(os.path.join(sdir, name), "w", encoding="utf-8") as f:
+                f.write(js)
+        print(f"wrote {sdir}/index.html ({len(index.encode('utf-8')) / 1e6:.2f} MB) + "
+              f"{len(chunks)} problem chunks, "
+              f"largest {max(len(c.encode('utf-8')) for c in chunks.values()) / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":
