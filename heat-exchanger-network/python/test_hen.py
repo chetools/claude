@@ -149,10 +149,29 @@ def transportation_lp(prob, allowed):
 def test_restricted_lp_against_transportation_model(name):
     p = hen.illustrative(name)
     m = hen.Model(p)
-    lp = hen.lp_targets(p)
+    # the transportation model has process-match restrictions only; the
+    # utility-restricted LP (the lp_targets default) is tested separately
+    lp = hen.lp_targets(p, m.allowed)
     assert lp["cost"] == pytest.approx(transportation_lp(p, m.allowed), rel=1e-9)
     free = [[True] * len(p["cold"]) for _ in p["hot"]]
     assert hen.lp_targets(p, free)["cost"] == pytest.approx(transportation_lp(p, free), rel=1e-9)
+
+
+def test_hf_stream_never_matches_seawater_in_lp():
+    """HF alkylation: H1 (Monel) and seawater (Ti/brass tubes) share no tube
+    material, so the restricted LP/MILP must not pair them, and the
+    restriction must cost energy against the unrestricted LP."""
+    p = hen.illustrative("HF alkylation (illustrative)")
+    m = hen.Model(p)
+    cool_ok, heat_ok = hen._util_compat(p, m)
+    sw = next(v for v, u in enumerate(p["cu"]) if u["kind"] == "seawater")
+    assert not cool_ok[0][sw]                       # H1 has no seawater cooler option
+    lp = hen.lp_targets(p)                          # restricted default
+    free = hen.lp_targets(p, [[True] * m.nC for _ in range(m.nH)])
+    assert lp["cost"] > free["cost"]
+    mi = hen.milp_matches(p, lp["QH"], lp["QC"], time_limit=60)
+    assert mi["optimal"]
+    assert not any(mt["hot"] == 0 and mt["cold"] == m.nC + sw for mt in mi["matches"])
 
 
 def test_forbidden_matches_raise_the_target():

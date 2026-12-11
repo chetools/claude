@@ -23,7 +23,13 @@ const sleep0 = () => new Promise((r) => setTimeout(r, 0));
 // ---------------------------------------------------------------- WASM API (also stringified into workers)
 function makeApi(w) {
   let bufs = {};
-  const buf = (key, n) => { if (!bufs[key] || bufs[key].n < n) bufs[key] = {p: w.alloc(Math.max(n, 1)), n: Math.max(n, 1)}; return bufs[key].p; };
+  const buf = (key, n) => {
+    if (!bufs[key] || bufs[key].n < n) {
+      if (bufs[key] && w.dealloc) w.dealloc(bufs[key].p, bufs[key].n);
+      bufs[key] = {p: w.alloc(Math.max(n, 1)), n: Math.max(n, 1)};
+    }
+    return bufs[key].p;
+  };
   const put = (key, a) => { const p = buf(key, a.length); new Float64Array(w.memory.buffer, p, a.length).set(a); return p; };
   const out = () => Array.from(new Float64Array(w.memory.buffer, w.out_ptr(), w.out_len()));
   let nH = 0, nC = 0;
@@ -203,13 +209,15 @@ async function highsSolve(text, options) {
   await hs.ready;
   return new Promise((resolve, reject) => { const id = hs.id++; hs.wait.set(id, {resolve, reject}); hs.worker.postMessage({type: 'solve', id, text, options}); });
 }
-async function solveLP(prob, allowed) {
-  const f = core.transshipLP(prob, allowed, 'lp');
+async function solveLP(prob, allowed, M) {
+  const [coolOk, heatOk] = M ? core.utilCompat(prob, M) : [null, null];
+  const f = core.transshipLP(prob, allowed, 'lp', null, null, null, coolOk, heatOk);
   const r = await highsSolve(f.text);
   return Object.assign(core.readLP(r.sol, f, prob), {ms: r.ms});
 }
-async function solveMILP(prob, allowed, QH, QC, weights, timeLimit) {
-  const f = core.transshipLP(prob, allowed, 'milp', QH, QC, weights);
+async function solveMILP(prob, allowed, QH, QC, weights, timeLimit, M) {
+  const [coolOk, heatOk] = M ? core.utilCompat(prob, M) : [null, null];
+  const f = core.transshipLP(prob, allowed, 'milp', QH, QC, weights, coolOk, heatOk);
   const r = await highsSolve(f.text, {time_limit: timeLimit, mip_rel_gap: 0});
   return Object.assign(core.readLP(r.sol, f, prob), {ms: r.ms, gap: r.sol.Info ? r.sol.Info.mip_gap : null});
 }
@@ -393,7 +401,7 @@ async function runTargetsLP(gen) {
   $('m-lp').textContent = '…'; $('m-pen').textContent = '…'; $('m-mi').textContent = '…';
   try {
     const free = M.allowed.map((r) => r.map(() => true));
-    const [lp, lf] = await Promise.all([solveLP(p, M.allowed), solveLP(p, free)]);
+    const [lp, lf] = await Promise.all([solveLP(p, M.allowed, M), solveLP(p, free)]);
     if (gen !== S.gen) return;
     S.lp = lp; S.lpFree = lf;
     if (lp.status !== 'Optimal') { $('m-lp').textContent = 'infeasible'; $('m-lp-sub').textContent = lp.status; $('m-pen').textContent = '–'; return; }
@@ -404,7 +412,7 @@ async function runTargetsLP(gen) {
     $('m-pen-sub').textContent = Math.abs(pen) < 1e-6 * (1 + lf.objective) ? 'the forbidden / incompatible pairs cost no energy here' : `unrestricted target ${money(lf.objective)}`;
     $('targets-note').innerHTML = `Problem table (no restrictions): Q<sub>H,min</sub> = ${fmtG(S.pt.QH, 5)} kW, Q<sub>C,min</sub> = ${fmtG(S.pt.QC, 5)} kW.
       The LP with the restrictions (forbidden and material-incompatible pairs removed) needs ${fmtG(lp.QH.reduce((a, b) => a + b, 0), 5)} kW of hot utility.`;
-    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, null, 10);
+    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, null, 10, M);
     if (gen !== S.gen) return;
     S.milpCard = mi;
     $('m-mi').textContent = mi.status === 'Optimal' ? String(mi.matches.length) : (mi.matches.length ? '≤ ' + mi.matches.length : '–');
@@ -592,7 +600,7 @@ async function runSequential() {
   S.seq = {running: true};
   $('seq-status').textContent = 'Step 1: LP…'; $('seq-go').disabled = true; $('seq-to-grid').disabled = true;
   try {
-    const lp = await solveLP(p, M.allowed);
+    const lp = await solveLP(p, M.allowed, M);
     if (gen !== S.gen) return;
     if (lp.status !== 'Optimal') { $('seq-lp').innerHTML = `<p class="err">LP: ${esc(lp.status)}</p>`; $('seq-status').textContent = ''; return; }
     const uname = (k, side) => esc((side === 'h' ? p.hu : p.cu)[k].name);
@@ -605,7 +613,7 @@ async function runSequential() {
       M.allowed.forEach((r, i) => r.forEach((ok, j) => { if (ok) weights[`${i},${j}`] = core.unitCost(M.kind[i][j], M.par[i][j], 100)[0] / core.unitCost(M.kind[i][j], core.lawParams(p.law, ['CS', 'CS'], 1)[1], 100)[0]; }));
     }
     const tl = Math.max(1, parseFloat($('mi-time').value) || 20);
-    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, weights, tl);
+    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, weights, tl, M);
     if (gen !== S.gen) return;
     if (!mi.matches.length) { $('seq-mi').innerHTML = `<p class="err">MILP: ${esc(mi.status)}</p>`; $('seq-status').textContent = ''; return; }
     const nh = (a) => (a < M.nH ? p.hot[a].name.split(' ')[0] : p.hu[a - M.nH].name), nc = (b) => (b < M.nC ? p.cold[b].name.split(' ')[0] : p.cu[b - M.nC].name);
@@ -783,13 +791,14 @@ $('cmp-go').addEventListener('click', async () => {
   const p = S.prob, M = S.M;
   try {
     // 1. LP and MILP
-    const lp = await solveLP(p, M.allowed);
-    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, null, 20);
+    const lp = await solveLP(p, M.allowed, M);
+    const mi = await solveMILP(p, M.allowed, lp.QH, lp.QC, null, 20, M);
     $('cmp-status').textContent = 'Python: LP and MILP…';
     const pl = await pyCall(`
 p = hen.problem_from_inputs(json.loads(ARGS["inputs"])); m = hen.Model(p)
-t = time.perf_counter(); lp = hen.lp_targets(p, m.allowed); t1 = time.perf_counter() - t
-t = time.perf_counter(); mi = hen.milp_matches(p, lp["QH"], lp["QC"], allowed_pc=m.allowed, time_limit=20); t2 = time.perf_counter() - t
+ck, hk = hen._util_compat(p, m)
+t = time.perf_counter(); lp = hen.lp_targets(p, m.allowed, cool_ok=ck, heat_ok=hk); t1 = time.perf_counter() - t
+t = time.perf_counter(); mi = hen.milp_matches(p, lp["QH"], lp["QC"], allowed_pc=m.allowed, time_limit=20, cool_ok=ck, heat_ok=hk); t2 = time.perf_counter() - t
 json.dumps(dict(lp=lp["cost"], QH=lp["QH"], QC=lp["QC"], n=mi.get("n"), opt=mi.get("optimal"), t1=t1, t2=t2))`, {inputs: JSON.stringify(pyInputs())});
     let h = `<h3>1. LP utility target and MILP minimum matches</h3><table class="data"><tr><th>quantity</th><th>HiGHS-js (page)</th><th>scipy HiGHS (Python)</th><th>rel. difference</th><th>tolerance</th><th></th></tr>`;
     const qh = lp.QH.reduce((a, b) => a + b, 0), pqh = pl.QH.reduce((a, b) => a + b, 0);

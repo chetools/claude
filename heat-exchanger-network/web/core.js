@@ -266,9 +266,20 @@ function makeCore(C) {
     return {T: b, n, H, C: Cc, fHU, fCU};
   }
 
+  /** Stream-utility compatibility (mirror of hen._util_compat): coolOk[i][v]
+   *  is true when cold utility v is among hot stream i's cooler options in the
+   *  compiled model (temperatures fit and a material pair suits both fluids);
+   *  heatOk[u][j] likewise for hot utility u and cold stream j. */
+  function utilCompat(prob, M) {
+    const coolOk = prob.hot.map((_, i) => prob.cu.map((_, v) => M.cool[i].some((o) => o.u === v)));
+    const heatOk = prob.hu.map((_, u) => prob.cold.map((_, j) => M.heat[j].some((o) => o.u === u)));
+    return [coolOk, heatOk];
+  }
+
   /** Expanded transshipment model as CPLEX-LP text (mirror of hen._transship_structure).
-   *  mode 'lp': minimise utility cost; 'milp': fixed utility loads QH/QC, minimise sum w y. */
-  function transshipLP(prob, allowed, mode, QH, QC, weights) {
+   *  mode 'lp': minimise utility cost; 'milp': fixed utility loads QH/QC, minimise sum w y.
+   *  coolOk / heatOk restrict stream-utility pairs; null leaves them unrestricted. */
+  function transshipLP(prob, allowed, mode, QH, QC, weights, coolOk, heatOk) {
     const iv = intervals(prob), nH = prob.hot.length, nC = prob.cold.length, n = iv.n;
     const nHU = prob.hu.length, nCU = prob.cu.length;
     const hotHas = [], coldHas = [];
@@ -277,7 +288,12 @@ function makeCore(C) {
     for (let b = 0; b < nC; b++) coldHas.push(iv.C[b].map((v) => v > 1e-12));
     for (let v = 0; v < nCU; v++) coldHas.push(iv.fCU[v].map((x) => x > 1e-12));
     const first = hotHas.map((r) => { const k = r.findIndex((x) => x); return k < 0 ? n : k; });
-    const pairOk = (a, b) => (a >= nH && b >= nC) ? false : (a < nH && b < nC) ? allowed[a][b] : true;
+    const pairOk = (a, b) => {
+      if (a >= nH && b >= nC) return false;
+      if (a < nH && b < nC) return allowed[a][b];
+      if (a < nH && b >= nC) return coolOk ? coolOk[a][b - nC] : true;
+      return heatOk ? heatOk[a - nH][b] : true;
+    };
     const q = new Map(), R = new Set();
     for (let a = 0; a < nH + nHU; a++) for (let b = 0; b < nC + nCU; b++) if (pairOk(a, b))
       for (let k = 0; k < n; k++) if (coldHas[b][k] && k >= first[a]) q.set(`${a},${b},${k}`, `q_${a}_${b}_${k}`);
@@ -383,7 +399,7 @@ function makeCore(C) {
   return {LAW_POWER, LAW_SEIDER, LAW_TURTON, unitCost, capitalRecoveryFactor, materialPairs, lawParams,
     cheapestPair, steamProps, utilityPrice, powerLaw, seiderLaw, benchmark, illustrative, compileModel,
     makeLaw, problemFromInputs, DEFAULT_CASE,
-    flattenModel, flattenNet, intervals, transshipLP, readLP, networkFromMatches, seiderPressureFactor,
+    flattenModel, flattenNet, intervals, transshipLP, readLP, networkFromMatches, utilCompat, seiderPressureFactor,
     turtonPressureFactor};
 }
 

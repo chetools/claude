@@ -184,7 +184,8 @@ def gpu_note(allow_missing=False):
             return '<p class="caption">(build measurement pending)</p>'
         raise RuntimeError(f"missing {path}: run tests/gpu_measure.js on a first-pass build")
     g = json.load(open(path))
-    return (f'<p class="caption"><b>Measured while building this page</b> ({html.escape(g["where"])}): {g["n"]:,} load vectors of a '
+    art = "an" if str(g["nm"])[:1] == "8" or str(g["nm"]) in ("11", "18") else "a"
+    return (f'<p class="caption"><b>Measured while building this page</b> ({html.escape(g["where"])}): {g["n"]:,} load vectors of {art} '
             f'{g["nm"]}-match network ({html.escape(g["problem"])}): WebGPU {g["gpu_ms"]:.1f} ms, CPU workers ({g["workers"]}) '
             f'{g["cpu_ms"]:.1f} ms, ratio {g["gpu_ms"] / g["cpu_ms"]:.2f}; same feasibility verdict for {g["agree"]:,} of {g["n"]:,}, '
             f'largest relative TAC difference {g["maxrel"]:.1e}. A software GPU says little about a real one: press Measure to '

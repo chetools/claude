@@ -99,10 +99,11 @@ process.stdin.on('end', () => { const P = JSON.parse(s); const c = makeCore(P.co
 HIGHS_WORK = r"""(async (core, p) => {
   const highs = await require('highs')();
   const m = core.compileModel(p);
-  const f = core.transshipLP(p, m.allowed, 'lp');
+  const [ck, hk] = core.utilCompat(p, m);
+  const f = core.transshipLP(p, m.allowed, 'lp', null, null, null, ck, hk);
   const sol = highs.solve(f.text);
   const lp = core.readLP(sol, f, p);
-  const g = core.transshipLP(p, m.allowed, 'milp', lp.QH, lp.QC);
+  const g = core.transshipLP(p, m.allowed, 'milp', lp.QH, lp.QC, null, ck, hk);
   const s2 = highs.solve(g.text, {time_limit: 60, mip_rel_gap: 0});
   const mi = core.readLP(s2, g, p);
   return {lp: lp.objective, QH: lp.QH, QC: lp.QC, n: mi.matches.length, status: s2.Status};
@@ -116,10 +117,12 @@ def test_highs_js_lp_and_milp_match_scipy():
     for v, r in zip(vs, js):
         p = py_problem(*v)
         m = hen.Model(p)
-        lp = hen.lp_targets(p, m.allowed)
+        ck, hk = hen._util_compat(p, m)
+        lp = hen.lp_targets(p, m.allowed, cool_ok=ck, heat_ok=hk)
         assert r["lp"] == pytest.approx(lp["cost"], rel=1e-9, abs=1e-6), v
         if len(p["hot"]) + len(p["cold"]) <= 10:              # MILPs that both prove optimal quickly
-            mi = hen.milp_matches(p, lp["QH"], lp["QC"], allowed_pc=m.allowed, time_limit=60)
+            mi = hen.milp_matches(p, lp["QH"], lp["QC"], allowed_pc=m.allowed, time_limit=60,
+                                  cool_ok=ck, heat_ok=hk)
             assert r["status"] == "Optimal" and mi["optimal"], v
             assert r["n"] == mi["n"], v
 

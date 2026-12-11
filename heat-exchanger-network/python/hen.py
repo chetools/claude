@@ -438,13 +438,30 @@ def intervals(prob):
     return dict(T=b, n=n, H=H, C=C, fHU=fHU, fCU=fCU)
 
 
-def _transship_structure(prob, allowed_pc):
+def _util_compat(prob, model):
+    """Stream-utility material compatibility for the transshipment model.
+
+    cool_ok[i][v] is True when cold utility v is among the cooler options of
+    hot stream i in the compiled model (its temperatures fit and a shell/tube
+    material pair suits both fluids); heat_ok[u][j] likewise for hot utility
+    u and cold stream j.  A pair absent from the model gets no q variables in
+    the LP/MILP, exactly as a forbidden process match does."""
+    cool_ok = [[any(o["u"] == v for o in model.cool[i]) for v in range(len(prob["cu"]))]
+               for i in range(len(prob["hot"]))]
+    heat_ok = [[any(o["u"] == u for o in model.heat[j]) for j in range(len(prob["cold"]))]
+               for u in range(len(prob["hu"]))]
+    return cool_ok, heat_ok
+
+
+def _transship_structure(prob, allowed_pc, cool_ok=None, heat_ok=None):
     """Variables and equality rows of the expanded transshipment model.
 
     Hot side = process hot streams then hot utilities; cold side = process
     cold streams then cold utilities.  Variables: q[(a,b,k)] heat from hot a
     to cold b inside interval k; R[(a,k)] heat hot a carries down from
-    interval k to k+1; Q[hu u], Q[cu v] utility loads."""
+    interval k to k+1; Q[hu u], Q[cu v] utility loads.  cool_ok / heat_ok
+    (from _util_compat) restrict stream-utility pairs; None leaves every
+    stream-utility pair in the model (the unrestricted baseline)."""
     iv = intervals(prob)
     nH, nC, n = len(prob["hot"]), len(prob["cold"]), iv["n"]
     nHU, nCU = len(prob["hu"]), len(prob["cu"])
@@ -460,7 +477,9 @@ def _transship_structure(prob, allowed_pc):
             return False                        # utility to utility
         if a < nH and b < nC:
             return allowed_pc[a][b]
-        return True
+        if a < nH:                              # hot stream to cold utility
+            return cool_ok[a][b - nC] if cool_ok is not None else True
+        return heat_ok[a - nH][b] if heat_ok is not None else True
 
     var = {}
     for a in range(nH + nHU):
@@ -522,15 +541,23 @@ def _dense(rows, nvar):
     return A
 
 
-def lp_targets(prob, allowed_pc=None):
+def lp_targets(prob, allowed_pc=None, cool_ok=None, heat_ok=None):
     """Minimum utility cost by the expanded transshipment LP (Papoulias &
     Grossmann 1983).  Forbidden matches remove their q variables, so any
-    energy penalty they cause shows up here.  Solved with HiGHS (scipy)."""
+    energy penalty they cause shows up here.  Solved with HiGHS (scipy).
+
+    With no arguments the run is the restricted one the page reports: the
+    model's own allowed matrix plus the stream-utility compatibility of
+    _util_compat.  Passing an explicit allowed_pc without cool_ok / heat_ok
+    leaves stream-utility pairs unrestricted (the baseline of the tests and
+    of the published benchmark comparisons)."""
     import numpy as np
     from scipy.optimize import linprog
     if allowed_pc is None:
-        allowed_pc = Model(prob).allowed
-    iv, var, rows, rhs, _ = _transship_structure(prob, allowed_pc)
+        model = Model(prob)
+        allowed_pc = model.allowed
+        cool_ok, heat_ok = _util_compat(prob, model)
+    iv, var, rows, rhs, _ = _transship_structure(prob, allowed_pc, cool_ok, heat_ok)
     c = np.zeros(len(var))
     for u, h in enumerate(prob["hu"]):
         c[var[("QH", u)]] = h["cost"]
@@ -545,16 +572,21 @@ def lp_targets(prob, allowed_pc=None):
     return dict(ok=True, cost=float(res.fun), QH=QH, QC=QC, intervals=iv)
 
 
-def milp_matches(prob, QH, QC, weights=None, allowed_pc=None, time_limit=60.0):
+def milp_matches(prob, QH, QC, weights=None, allowed_pc=None, time_limit=60.0,
+                 cool_ok=None, heat_ok=None):
     """Minimum (weighted) number of matches: transshipment MILP with the
     utility loads fixed at their LP targets.  y[a,b] = 1 if hot a and cold b
     exchange any heat; sum_k q[a,b,k] <= U_ab y[a,b] with U_ab = min of the
-    two total heats.  weights[(a,b)] defaults to 1 (count matches)."""
+    two total heats.  weights[(a,b)] defaults to 1 (count matches).
+    cool_ok / heat_ok restrict stream-utility pairs as in lp_targets."""
     import numpy as np
     from scipy.optimize import Bounds, LinearConstraint, milp
     if allowed_pc is None:
-        allowed_pc = Model(prob).allowed
-    iv, var, rows, rhs, pair_ok = _transship_structure(prob, allowed_pc)
+        model = Model(prob)
+        allowed_pc = model.allowed
+        if cool_ok is None and heat_ok is None:
+            cool_ok, heat_ok = _util_compat(prob, model)
+    iv, var, rows, rhs, pair_ok = _transship_structure(prob, allowed_pc, cool_ok, heat_ok)
     nH, nC = len(prob["hot"]), len(prob["cold"])
     nHU, nCU = len(prob["hu"]), len(prob["cu"])
     tot_h = [sum(iv["H"][a]) for a in range(nH)] + list(QH)

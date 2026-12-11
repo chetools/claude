@@ -181,7 +181,7 @@ svg .match{cursor:pointer}
     <b>forbidden</b> on safety grounds and pairs whose fluids share no tube material raise the utility cost
     target from 20,116&nbsp;$/yr to 69,975&nbsp;$/yr. The page designs the network by the sequential method:
     a linear programme (LP) sets the utility targets, a mixed-integer linear programme (MILP) finds the fewest
-    matches that can carry them, and a nonlinear programme (NLP) optimises the loads of the resulting network.
+    matches that can meet them, and a nonlinear programme (NLP) optimises the loads of the resulting network.
     <b>First look:</b> the default case is an oxidation unit, in which compressed oxygen is not matched with the
     hydrocarbon streams. In the App, set EMAT (the exchanger minimum approach temperature) from 10&nbsp;K to
     5&nbsp;K and watch the utility cost target fall to 56,680&nbsp;$/yr. The Theory panel derives every
@@ -241,9 +241,9 @@ svg .match{cursor:pointer}
           <div><button class="btn primary" id="seq-go">Run steps 1&ndash;3</button></div>
           <span class="status" id="seq-status"></span>
         </div>
-        <h3>Step 1 &mdash; LP: utility targets</h3><div id="seq-lp"></div>
-        <h3>Step 2 &mdash; MILP: fewest matches</h3><div id="seq-mi"></div>
-        <h3>Step 3 &mdash; network and loads</h3>
+        <h3>Step 1: LP utility targets</h3><div id="seq-lp"></div>
+        <h3>Step 2: MILP fewest matches</h3><div id="seq-mi"></div>
+        <h3>Step 3: network and loads</h3>
         <p class="caption">Each MILP match gets its own stage, ordered by the mean temperature of its heat; the Rust solver
           (of the Rust panel) then optimises
           the loads (log-barrier + L-BFGS) and a greedy search moves single matches between stages and switches utilities on/off.</p>

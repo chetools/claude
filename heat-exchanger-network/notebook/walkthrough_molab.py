@@ -487,13 +487,30 @@ def _():
         return dict(T=b, n=n, H=H, C=C, fHU=fHU, fCU=fCU)
 
 
-    def _transship_structure(prob, allowed_pc):
+    def _util_compat(prob, model):
+        """Stream-utility material compatibility for the transshipment model.
+
+        cool_ok[i][v] is True when cold utility v is among the cooler options of
+        hot stream i in the compiled model (its temperatures fit and a shell/tube
+        material pair suits both fluids); heat_ok[u][j] likewise for hot utility
+        u and cold stream j.  A pair absent from the model gets no q variables in
+        the LP/MILP, exactly as a forbidden process match does."""
+        cool_ok = [[any(o["u"] == v for o in model.cool[i]) for v in range(len(prob["cu"]))]
+                   for i in range(len(prob["hot"]))]
+        heat_ok = [[any(o["u"] == u for o in model.heat[j]) for j in range(len(prob["cold"]))]
+                   for u in range(len(prob["hu"]))]
+        return cool_ok, heat_ok
+
+
+    def _transship_structure(prob, allowed_pc, cool_ok=None, heat_ok=None):
         """Variables and equality rows of the expanded transshipment model.
 
         Hot side = process hot streams then hot utilities; cold side = process
         cold streams then cold utilities.  Variables: q[(a,b,k)] heat from hot a
         to cold b inside interval k; R[(a,k)] heat hot a carries down from
-        interval k to k+1; Q[hu u], Q[cu v] utility loads."""
+        interval k to k+1; Q[hu u], Q[cu v] utility loads.  cool_ok / heat_ok
+        (from _util_compat) restrict stream-utility pairs; None leaves every
+        stream-utility pair in the model (the unrestricted baseline)."""
         iv = intervals(prob)
         nH, nC, n = len(prob["hot"]), len(prob["cold"]), iv["n"]
         nHU, nCU = len(prob["hu"]), len(prob["cu"])
@@ -509,7 +526,9 @@ def _():
                 return False                        # utility to utility
             if a < nH and b < nC:
                 return allowed_pc[a][b]
-            return True
+            if a < nH:                              # hot stream to cold utility
+                return cool_ok[a][b - nC] if cool_ok is not None else True
+            return heat_ok[a - nH][b] if heat_ok is not None else True
 
         var = {}
         for a in range(nH + nHU):
@@ -571,15 +590,23 @@ def _():
         return A
 
 
-    def lp_targets(prob, allowed_pc=None):
+    def lp_targets(prob, allowed_pc=None, cool_ok=None, heat_ok=None):
         """Minimum utility cost by the expanded transshipment LP (Papoulias &
         Grossmann 1983).  Forbidden matches remove their q variables, so any
-        energy penalty they cause shows up here.  Solved with HiGHS (scipy)."""
+        energy penalty they cause shows up here.  Solved with HiGHS (scipy).
+
+        With no arguments the run is the restricted one the page reports: the
+        model's own allowed matrix plus the stream-utility compatibility of
+        _util_compat.  Passing an explicit allowed_pc without cool_ok / heat_ok
+        leaves stream-utility pairs unrestricted (the baseline of the tests and
+        of the published benchmark comparisons)."""
         import numpy as np
         from scipy.optimize import linprog
         if allowed_pc is None:
-            allowed_pc = Model(prob).allowed
-        iv, var, rows, rhs, _ = _transship_structure(prob, allowed_pc)
+            model = Model(prob)
+            allowed_pc = model.allowed
+            cool_ok, heat_ok = _util_compat(prob, model)
+        iv, var, rows, rhs, _ = _transship_structure(prob, allowed_pc, cool_ok, heat_ok)
         c = np.zeros(len(var))
         for u, h in enumerate(prob["hu"]):
             c[var[("QH", u)]] = h["cost"]
@@ -594,16 +621,21 @@ def _():
         return dict(ok=True, cost=float(res.fun), QH=QH, QC=QC, intervals=iv)
 
 
-    def milp_matches(prob, QH, QC, weights=None, allowed_pc=None, time_limit=60.0):
+    def milp_matches(prob, QH, QC, weights=None, allowed_pc=None, time_limit=60.0,
+                     cool_ok=None, heat_ok=None):
         """Minimum (weighted) number of matches: transshipment MILP with the
         utility loads fixed at their LP targets.  y[a,b] = 1 if hot a and cold b
         exchange any heat; sum_k q[a,b,k] <= U_ab y[a,b] with U_ab = min of the
-        two total heats.  weights[(a,b)] defaults to 1 (count matches)."""
+        two total heats.  weights[(a,b)] defaults to 1 (count matches).
+        cool_ok / heat_ok restrict stream-utility pairs as in lp_targets."""
         import numpy as np
         from scipy.optimize import Bounds, LinearConstraint, milp
         if allowed_pc is None:
-            allowed_pc = Model(prob).allowed
-        iv, var, rows, rhs, pair_ok = _transship_structure(prob, allowed_pc)
+            model = Model(prob)
+            allowed_pc = model.allowed
+            if cool_ok is None and heat_ok is None:
+                cool_ok, heat_ok = _util_compat(prob, model)
+        iv, var, rows, rhs, pair_ok = _transship_structure(prob, allowed_pc, cool_ok, heat_ok)
         nH, nC = len(prob["hot"]), len(prob["cold"])
         nHU, nCU = len(prob["hu"]), len(prob["cu"])
         tot_h = [sum(iv["H"][a]) for a in range(nH)] + list(QH)
@@ -1608,7 +1640,7 @@ def _(mo):
 
     `hen.Model` "compiles" the problem: for every hot/cold pair it decides whether the match is allowed
     (not forbidden, a common material exists, and the hot inlet is hotter than the cold inlet by more than
-    EMAT — the compilation test at the inlets; the network model applies EMAT at both ends of every match),
+    EMAT (the compilation test at the inlets; the network model applies EMAT at both ends of every match),
     its overall coefficient $1/U = 1/h_\text{hot} + 1/h_\text{cold}$, and its cost parameters. It also
     lists the utilities that can serve each stream at its target temperature.
     """)
@@ -1671,7 +1703,9 @@ def _(mo):
     *whom*: $q_{ijk}$ is heat from hot $i$ to cold $j$ in interval $k$, and $R_{ik}$ is heat hot $i$ carries
     down to the next interval. For every hot $i$ and interval $k$, and every cold $j$:
     $$R_{ik} - R_{i,k-1} + \sum_j q_{ijk} = Q^H_{ik},\qquad \sum_i q_{ijk} = Q^C_{jk}.$$
-    A forbidden match simply has no $q_{ijk}$. Minimising $\sum_u c_u Q_u$ over the utility loads gives
+    A forbidden match simply has no $q_{ijk}$, and neither does a stream-utility pair whose fluids share
+    no tube material (`_util_compat`: the pair is absent from the compiled model's utility options).
+    Minimising $\sum_u c_u Q_u$ over the utility loads gives
     the utility target **with** the restrictions; without them it equals the problem table.
     """)
     return
@@ -1679,12 +1713,13 @@ def _(mo):
 
 @app.cell
 def _(hen, model, prob):
-    lp = hen.lp_targets(prob, model.allowed)
+    cool_ok, heat_ok = hen._util_compat(prob, model)
+    lp = hen.lp_targets(prob, model.allowed, cool_ok=cool_ok, heat_ok=heat_ok)
     free = hen.lp_targets(prob, [[True] * model.nC for _ in range(model.nH)])
     print(f"with the restrictions   : {lp['cost']:12.1f} $/yr   QH = {[round(v, 1) + 0.0 for v in lp['QH']]}  QC = {[round(v, 1) + 0.0 for v in lp['QC']]}")
     print(f"without the restrictions: {free['cost']:12.1f} $/yr   QH = {[round(v, 1) + 0.0 for v in free['QH']]}  QC = {[round(v, 1) + 0.0 for v in free['QC']]}")
-    print(f"energy penalty of the forbidden matches: {lp['cost'] - free['cost']:.1f} $/yr")
-    return (free, lp,)
+    print(f"energy penalty of the restrictions: {lp['cost'] - free['cost']:.1f} $/yr")
+    return (cool_ok, free, heat_ok, lp,)
 
 
 @app.cell
@@ -1702,8 +1737,9 @@ def _(mo):
 
 
 @app.cell
-def _(hen, lp, model, prob):
-    mi = hen.milp_matches(prob, lp["QH"], lp["QC"], allowed_pc=model.allowed, time_limit=30)
+def _(cool_ok, heat_ok, hen, lp, model, prob):
+    mi = hen.milp_matches(prob, lp["QH"], lp["QC"], allowed_pc=model.allowed, time_limit=30,
+                          cool_ok=cool_ok, heat_ok=heat_ok)
     names_h = [s["name"].split()[0] for s in prob["hot"]] + [u["name"] for u in prob["hu"]]
     names_c = [s["name"].split()[0] for s in prob["cold"]] + [u["name"] for u in prob["cu"]]
     print(f"{mi['n']} matches (optimal: {mi['optimal']})")
@@ -1770,10 +1806,10 @@ def _(mo):
     ## Step 10: Step 3: NLP for the loads (log barrier + L-BFGS)
 
     For a fixed topology the loads are found by minimising
-    $$\varphi(q) = \frac{\text{TAC}(q)}{s} - \tau\sum_c \ln(\text{slack}_c) + \mu\sum_s r_s^2 ,$$
-    where $s$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
+    $$\varphi(q) = \frac{\mathrm{TAC}(q)}{C_0} - \tau\sum_c \ln(\text{slack}_c) + \mu\sum_s r_s^2 ,$$
+    where $C_0$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
     *linear* in $q$), and $r_s$ is the utility load of a stream whose utility is switched off, divided by
-    that stream's duty — the normalised form of Theory §7.
+    that stream's duty, the normalised form of Theory §7.
     $\tau$ falls from $10^{-3}$ to $10^{-9}$ and $\mu$ rises; each level is an L-BFGS run whose steps never
     leave the region where every slack is positive. `improve_placement` then tries moving single matches
     to other stages and switching utilities.
@@ -1801,8 +1837,8 @@ def _(mo):
 
     `anneal` searches the superstructure itself: each move adds a match, removes one, moves one to another
     stage, or changes a utility. Every candidate gets its own optimal loads (previous step, warm-started),
-    and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ while $T$ falls geometrically,
-    where $\Delta$ is the change in the annealing objective of Theory §9 — TAC plus the missed-target penalty,
+    and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T_{\mathrm{SA}}})$ while $T_{\mathrm{SA}}$ falls geometrically,
+    where $\Delta$ is the change in the annealing objective of Theory §9 (TAC plus the missed-target penalty),
     not TAC alone.
     Forbidden and material-incompatible pairs are never proposed. A short run in Python; the page runs
     long ones in Rust, several chains in parallel.

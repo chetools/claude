@@ -1086,6 +1086,15 @@ pub extern "C" fn alloc(n: usize) -> *mut f64 {
     ptr
 }
 
+/// Free a buffer handed out by `alloc` (same length n it was allocated with).
+/// The page calls this before replacing a grown input buffer, so repeated
+/// growth does not leak one allocation per size.
+#[no_mangle]
+pub unsafe extern "C" fn dealloc(ptr: *mut f64, n: usize) {
+    let n = n.max(1);
+    drop(Vec::from_raw_parts(ptr, n, n));
+}
+
 #[no_mangle]
 pub extern "C" fn out_ptr() -> *const f64 {
     unsafe { (*std::ptr::addr_of!(OUT)).as_ptr() }

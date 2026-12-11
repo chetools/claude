@@ -80,7 +80,7 @@ for _kind, _Tin, _Tout in [("steam", 165, 165), ("steam", 250, 250), ("furnace",
 dict(title="Which matches are allowed", md=r"""
 `hen.Model` "compiles" the problem: for every hot/cold pair it decides whether the match is allowed
 (not forbidden, a common material exists, and the hot inlet is hotter than the cold inlet by more than
-EMAT — the compilation test at the inlets; the network model applies EMAT at both ends of every match),
+EMAT (the compilation test at the inlets; the network model applies EMAT at both ends of every match),
 its overall coefficient $1/U = 1/h_\text{hot} + 1/h_\text{cold}$, and its cost parameters. It also
 lists the utilities that can serve each stream at its target temperature.
 """, code=r'''
@@ -122,14 +122,17 @@ The **expanded transshipment model** (Papoulias & Grossmann 1983) keeps track of
 *whom*: $q_{ijk}$ is heat from hot $i$ to cold $j$ in interval $k$, and $R_{ik}$ is heat hot $i$ carries
 down to the next interval. For every hot $i$ and interval $k$, and every cold $j$:
 $$R_{ik} - R_{i,k-1} + \sum_j q_{ijk} = Q^H_{ik},\qquad \sum_i q_{ijk} = Q^C_{jk}.$$
-A forbidden match simply has no $q_{ijk}$. Minimising $\sum_u c_u Q_u$ over the utility loads gives
+A forbidden match simply has no $q_{ijk}$, and neither does a stream-utility pair whose fluids share
+no tube material (`_util_compat`: the pair is absent from the compiled model's utility options).
+Minimising $\sum_u c_u Q_u$ over the utility loads gives
 the utility target **with** the restrictions; without them it equals the problem table.
 """, code=r'''
-lp = hen.lp_targets(prob, model.allowed)
+cool_ok, heat_ok = hen._util_compat(prob, model)
+lp = hen.lp_targets(prob, model.allowed, cool_ok=cool_ok, heat_ok=heat_ok)
 free = hen.lp_targets(prob, [[True] * model.nC for _ in range(model.nH)])
 print(f"with the restrictions   : {lp['cost']:12.1f} $/yr   QH = {[round(v, 1) + 0.0 for v in lp['QH']]}  QC = {[round(v, 1) + 0.0 for v in lp['QC']]}")
 print(f"without the restrictions: {free['cost']:12.1f} $/yr   QH = {[round(v, 1) + 0.0 for v in free['QH']]}  QC = {[round(v, 1) + 0.0 for v in free['QC']]}")
-print(f"energy penalty of the forbidden matches: {lp['cost'] - free['cost']:.1f} $/yr")
+print(f"energy penalty of the restrictions: {lp['cost'] - free['cost']:.1f} $/yr")
 '''),
 
 dict(title="Step 2: MILP for the fewest matches", md=r"""
@@ -139,7 +142,8 @@ exchange any heat, and $\sum_k q_{ijk} \le U_{ij}\,y_{ij}$ with $U_{ij} = \min(Q
 Minimising $\sum w_{ij} y_{ij}$ ($w=1$: count the units) gives the minimum number of matches and
 their loads (`milp_matches`, HiGHS through scipy). Utilities count as streams here.
 """, code=r'''
-mi = hen.milp_matches(prob, lp["QH"], lp["QC"], allowed_pc=model.allowed, time_limit=30)
+mi = hen.milp_matches(prob, lp["QH"], lp["QC"], allowed_pc=model.allowed, time_limit=30,
+                      cool_ok=cool_ok, heat_ok=heat_ok)
 names_h = [s["name"].split()[0] for s in prob["hot"]] + [u["name"] for u in prob["hu"]]
 names_c = [s["name"].split()[0] for s in prob["cold"]] + [u["name"] for u in prob["cu"]]
 print(f"{mi['n']} matches (optimal: {mi['optimal']})")
@@ -181,10 +185,10 @@ for _m in range(min(4, len(xs))):
 
 dict(title="Step 3: NLP for the loads (log barrier + L-BFGS)", md=r"""
 For a fixed topology the loads are found by minimising
-$$\varphi(q) = \frac{\text{TAC}(q)}{s} - \tau\sum_c \ln(\text{slack}_c) + \mu\sum_s r_s^2 ,$$
-where $s$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
+$$\varphi(q) = \frac{\mathrm{TAC}(q)}{C_0} - \tau\sum_c \ln(\text{slack}_c) + \mu\sum_s r_s^2 ,$$
+where $C_0$ is the TAC at the starting point (Theory §7), the slacks are the loads, the approach temperatures minus EMAT and the utility loads (all
 *linear* in $q$), and $r_s$ is the utility load of a stream whose utility is switched off, divided by
-that stream's duty — the normalised form of Theory §7.
+that stream's duty, the normalised form of Theory §7.
 $\tau$ falls from $10^{-3}$ to $10^{-9}$ and $\mu$ rises; each level is an L-BFGS run whose steps never
 leave the region where every slack is positive. `improve_placement` then tries moving single matches
 to other stages and switching utilities.
@@ -202,8 +206,8 @@ for _u in seq["units"]:
 dict(title="Simulated annealing over the topology", md=r"""
 `anneal` searches the superstructure itself: each move adds a match, removes one, moves one to another
 stage, or changes a utility. Every candidate gets its own optimal loads (previous step, warm-started),
-and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T})$ while $T$ falls geometrically,
-where $\Delta$ is the change in the annealing objective of Theory §9 — TAC plus the missed-target penalty,
+and is accepted with the Metropolis rule $P = \min(1, e^{-\Delta/T_{\mathrm{SA}}})$ while $T_{\mathrm{SA}}$ falls geometrically,
+where $\Delta$ is the change in the annealing objective of Theory §9 (TAC plus the missed-target penalty),
 not TAC alone.
 Forbidden and material-incompatible pairs are never proposed. A short run in Python; the page runs
 long ones in Rust, several chains in parallel.
